@@ -133,3 +133,9 @@ benchos:
     dsn: ${SENTRY_DSN:}
     environment: ${SENTRY_ENVIRONMENT:local}
     release: ${SENTRY_RELEASE:benchos-api@1.0.0}
+  billing:
+    trial-days: ${BILLING_TRIAL_DAYS:14}
+    grace-period-days: ${BILLING_GRACE_PERIOD_DAYS:5}
+    enforcement-enabled: ${BILLING_ENFORCEMENT_ENABLED:true}
+    expiration-cron: ${BILLING_EXPIRATION_CRON:0 15 3 * * *}
+    expiration-zone: ${BILLING_EXPIRATION_ZONE:America/Sao_Paulo}

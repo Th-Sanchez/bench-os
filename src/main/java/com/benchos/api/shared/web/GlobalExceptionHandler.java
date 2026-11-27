@@ -2,6 +2,7 @@ package com.benchos.api.shared.web;
 
 import com.benchos.api.shared.exception.BusinessRuleException;
 import com.benchos.api.shared.exception.ConflictException;
+import com.benchos.api.shared.exception.PaymentRequiredException;
 import com.benchos.api.shared.exception.ResourceNotFoundException;
 import com.benchos.api.shared.observability.SentryReporter;
 import jakarta.persistence.OptimisticLockException;
@@ -71,6 +72,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessRuleException.class)
     public ProblemDetail handleBusinessRule(BusinessRuleException ex) {
         return buildProblem(HttpStatusCode.valueOf(422), "Business Rule Violation", "business-rule-violation", ex.getMessage());
+    }
+
+    @ExceptionHandler(PaymentRequiredException.class)
+    public ProblemDetail handlePaymentRequired(PaymentRequiredException ex) {
+        ProblemDetail problem = buildProblem(
+                HttpStatus.PAYMENT_REQUIRED,
+                "Payment Required",
+                "payment-required",
+                ex.getMessage()
+        );
+        if (ex.getErrorCode() != null && !ex.getErrorCode().isBlank()) {
+            problem.setProperty("code", ex.getErrorCode());
+        }
+        return problem;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

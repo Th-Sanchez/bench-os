@@ -4,6 +4,7 @@ import com.benchos.api.shared.ratelimit.RateLimitFilter;
 import com.benchos.api.shared.ratelimit.RateLimitProperties;
 import com.benchos.api.shared.ratelimit.RateLimiter;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -54,6 +55,7 @@ public class SecurityConfig {
             RateLimitProperties rateLimitProperties,
             TransportSecurityProperties transportSecurityProperties,
             ObjectMapper objectMapper,
+            ObjectProvider<SubscriptionWriteGuard> subscriptionWriteGuardProvider,
             @Value("${springdoc.api-docs.enabled:false}") boolean openApiEnabled,
             @Value("${springdoc.swagger-ui.enabled:false}") boolean swaggerUiEnabled
     ) throws Exception {
@@ -63,7 +65,7 @@ public class SecurityConfig {
             ));
         }
 
-        return http
+        http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .headers(headers -> headers
@@ -100,8 +102,17 @@ public class SecurityConfig {
                         new RateLimitFilter(rateLimiter, rateLimitProperties, objectMapper),
                         BearerTokenAuthenticationFilter.class
                 )
-                .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
-                .build();
+                .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class);
+
+        SubscriptionWriteGuard writeGuard = subscriptionWriteGuardProvider.getIfAvailable();
+        if (writeGuard != null) {
+            http.addFilterAfter(
+                    new SubscriptionEnforcementFilter(writeGuard, objectMapper),
+                    TenantContextFilter.class
+            );
+        }
+
+        return http.build();
     }
 
     @Bean

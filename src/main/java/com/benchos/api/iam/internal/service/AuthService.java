@@ -1,5 +1,6 @@
 package com.benchos.api.iam.internal.service;
 
+import com.benchos.api.billing.SubscriptionAccessQuery;
 import com.benchos.api.iam.Role;
 import com.benchos.api.iam.internal.entity.Tenant;
 import com.benchos.api.iam.internal.entity.TenantSettings;
@@ -27,19 +28,22 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final SubscriptionAccessQuery subscriptionAccessQuery;
 
     public AuthService(
             TenantRepository tenantRepository,
             TenantSettingsRepository tenantSettingsRepository,
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtTokenService jwtTokenService
+            JwtTokenService jwtTokenService,
+            SubscriptionAccessQuery subscriptionAccessQuery
     ) {
         this.tenantRepository = tenantRepository;
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.subscriptionAccessQuery = subscriptionAccessQuery;
     }
 
     @Transactional
@@ -51,6 +55,7 @@ public class AuthService {
 
         Tenant tenant = tenantRepository.save(new Tenant(request.shopName(), request.document(), request.phone()));
         tenantSettingsRepository.save(TenantSettings.defaultsFor(tenant.getId()));
+        subscriptionAccessQuery.provisionTrialForTenant(tenant.getId());
 
         String passwordHash = passwordEncoder.encode(request.password());
         User owner = userRepository.save(

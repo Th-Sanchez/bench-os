@@ -1,5 +1,7 @@
 package com.benchos.api.order.internal.service;
 
+import com.benchos.api.billing.PlanFeature;
+import com.benchos.api.billing.SubscriptionAccessQuery;
 import com.benchos.api.customer.CustomerQuery;
 import com.benchos.api.customer.CustomerSnapshot;
 import com.benchos.api.iam.CommissionBasis;
@@ -72,6 +74,7 @@ public class ServiceOrderService {
     private final CustomerQuery customerQuery;
     private final TenantSettingsQuery tenantSettingsQuery;
     private final UserDirectoryQuery userDirectoryQuery;
+    private final SubscriptionAccessQuery subscriptionAccessQuery;
     private final ApplicationEventPublisher eventPublisher;
 
     public ServiceOrderService(
@@ -82,6 +85,7 @@ public class ServiceOrderService {
             CustomerQuery customerQuery,
             TenantSettingsQuery tenantSettingsQuery,
             UserDirectoryQuery userDirectoryQuery,
+            SubscriptionAccessQuery subscriptionAccessQuery,
             ApplicationEventPublisher eventPublisher
     ) {
         this.serviceOrderRepository = serviceOrderRepository;
@@ -91,6 +95,7 @@ public class ServiceOrderService {
         this.customerQuery = customerQuery;
         this.tenantSettingsQuery = tenantSettingsQuery;
         this.userDirectoryQuery = userDirectoryQuery;
+        this.subscriptionAccessQuery = subscriptionAccessQuery;
         this.eventPublisher = eventPublisher;
     }
 
@@ -352,6 +357,7 @@ public class ServiceOrderService {
     @Transactional(readOnly = true)
     public WorkshopAnalyticsResponse getWorkshopAnalytics(LocalDate from, LocalDate to, String zone) {
         UUID tenantId = TenantContext.requireCurrentTenant();
+        subscriptionAccessQuery.assertFeatureEnabled(tenantId, PlanFeature.WORKSHOP_ANALYTICS);
         ZoneId zoneId;
         if (zone == null || zone.isBlank()) {
             zoneId = ZoneId.of("America/Sao_Paulo");
@@ -599,6 +605,7 @@ public class ServiceOrderService {
     @Transactional(readOnly = true)
     public MonthlyCommissionReportResponse getMonthlyCommissionReport(LocalDate from, LocalDate to, String zone) {
         UUID tenantId = TenantContext.requireCurrentTenant();
+        subscriptionAccessQuery.assertFeatureEnabled(tenantId, PlanFeature.TECHNICIAN_COMMISSIONS);
         ZoneId zoneId;
         if (zone == null || zone.isBlank()) {
             zoneId = ZoneId.of("America/Sao_Paulo");
