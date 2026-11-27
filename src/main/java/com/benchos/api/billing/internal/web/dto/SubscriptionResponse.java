@@ -13,9 +13,11 @@ import java.util.UUID;
 public record SubscriptionResponse(
         UUID tenantId,
         PlanCode planCode,
+        PlanCode pendingPlanCode,
         SubscriptionStatus status,
         boolean billingExempt,
         boolean readOnly,
+        boolean gatewayConfigured,
         int maxActiveUsers,
         long activeUsersCount,
         Instant trialEndsAt,
@@ -36,9 +38,11 @@ public record SubscriptionResponse(
         return new SubscriptionResponse(
                 snapshot.tenantId(),
                 snapshot.planCode(),
+                snapshot.pendingPlanCode(),
                 snapshot.status(),
                 snapshot.billingExempt(),
                 snapshot.readOnly(),
+                snapshot.gatewayConfigured(),
                 snapshot.maxActiveUsers(),
                 snapshot.activeUsersCount(),
                 snapshot.trialEndsAt(),

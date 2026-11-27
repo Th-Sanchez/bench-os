@@ -34,6 +34,10 @@ public class TenantSubscription {
     private PlanCode planCode;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "pending_plan_code", length = 32)
+    private PlanCode pendingPlanCode;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     private SubscriptionStatus status;
 
@@ -158,6 +162,7 @@ public class TenantSubscription {
             Instant now
     ) {
         this.planCode = Objects.requireNonNull(newPlan, "planCode is required");
+        this.pendingPlanCode = null;
         this.status = SubscriptionStatus.ACTIVE;
         this.maxActiveUsers = newPlan.defaultMaxActiveUsers();
         this.currentPeriodStart = periodStart;
@@ -177,6 +182,45 @@ public class TenantSubscription {
             this.latestInvoiceUrl = invoiceUrl;
         }
         this.updatedAt = now;
+    }
+
+    public void attachGatewayCheckout(
+            BillingProvider provider,
+            String customerId,
+            String subscriptionId,
+            PlanCode requestedPlan,
+            String invoiceUrl,
+            Instant now
+    ) {
+        this.gatewayProvider = Objects.requireNonNull(provider, "provider is required");
+        this.gatewayCustomerId = customerId;
+        this.gatewaySubscriptionId = subscriptionId;
+        this.pendingPlanCode = requestedPlan;
+        if (invoiceUrl != null && !invoiceUrl.isBlank()) {
+            this.latestInvoiceUrl = invoiceUrl;
+        }
+        this.updatedAt = now;
+    }
+
+    public void changeActivePlan(PlanCode newPlan, String invoiceUrl, Instant now) {
+        this.planCode = Objects.requireNonNull(newPlan, "planCode is required");
+        this.pendingPlanCode = null;
+        this.maxActiveUsers = newPlan.defaultMaxActiveUsers();
+        if (invoiceUrl != null && !invoiceUrl.isBlank()) {
+            this.latestInvoiceUrl = invoiceUrl;
+        }
+        this.updatedAt = now;
+    }
+
+    public void updateLatestInvoiceUrl(String invoiceUrl, Instant now) {
+        if (invoiceUrl != null && !invoiceUrl.isBlank()) {
+            this.latestInvoiceUrl = invoiceUrl;
+            this.updatedAt = now;
+        }
+    }
+
+    public PlanCode getPendingPlanCode() {
+        return pendingPlanCode;
     }
 
     public void markPastDue(Instant graceEndsAt, String invoiceUrl, Instant now) {

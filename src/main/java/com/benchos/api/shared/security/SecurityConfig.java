@@ -86,6 +86,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/api/v1/auth/**").permitAll();
                     auth.requestMatchers("/api/v1/public/**").permitAll();
+                    auth.requestMatchers("/api/v1/webhooks/billing/**").permitAll();
                     auth.requestMatchers("/track/**").permitAll();
                     auth.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
                     if (openApiEnabled || swaggerUiEnabled) {

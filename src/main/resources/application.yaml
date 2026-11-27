@@ -139,3 +139,9 @@ benchos:
     enforcement-enabled: ${BILLING_ENFORCEMENT_ENABLED:true}
     expiration-cron: ${BILLING_EXPIRATION_CRON:0 15 3 * * *}
     expiration-zone: ${BILLING_EXPIRATION_ZONE:America/Sao_Paulo}
+    asaas:
+      base-url: ${ASAAS_API_URL:https://api-sandbox.asaas.com/v3}
+      api-key: ${ASAAS_API_KEY:}
+      webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
+      connect-timeout-ms: ${ASAAS_CONNECT_TIMEOUT_MS:5000}
+      read-timeout-ms: ${ASAAS_READ_TIMEOUT_MS:10000}

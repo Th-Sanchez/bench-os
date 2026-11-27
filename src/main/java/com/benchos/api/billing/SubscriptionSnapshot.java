@@ -10,9 +10,11 @@ import java.util.UUID;
 public record SubscriptionSnapshot(
         UUID tenantId,
         PlanCode planCode,
+        PlanCode pendingPlanCode,
         SubscriptionStatus status,
         boolean billingExempt,
         boolean readOnly,
+        boolean gatewayConfigured,
         int maxActiveUsers,
         long activeUsersCount,
         Instant trialEndsAt,

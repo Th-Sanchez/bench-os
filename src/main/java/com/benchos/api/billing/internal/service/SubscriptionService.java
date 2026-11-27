@@ -71,9 +71,11 @@ public class SubscriptionService implements SubscriptionAccessQuery, Subscriptio
         return new SubscriptionSnapshot(
                 sub.getTenantId(),
                 sub.getPlanCode(),
+                sub.getPendingPlanCode(),
                 effective,
                 sub.isBillingExempt(),
                 sub.isReadOnly(now),
+                billingProperties.getAsaas().isConfigured(),
                 sub.getMaxActiveUsers(),
                 activeUsers,
                 sub.getTrialEndsAt(),

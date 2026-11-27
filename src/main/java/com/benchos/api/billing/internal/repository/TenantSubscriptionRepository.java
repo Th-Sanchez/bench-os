@@ -23,6 +23,28 @@ public interface TenantSubscriptionRepository extends JpaRepository<TenantSubscr
     @Query(value = "SELECT COUNT(*) FROM users WHERE tenant_id = :tenantId AND active = TRUE", nativeQuery = true)
     long countActiveUsersByTenantId(@Param("tenantId") UUID tenantId);
 
+    @Query(value = """
+            SELECT t.name AS shopName,
+                   t.document AS document,
+                   t.phone AS phone,
+                   u.email AS ownerEmail,
+                   u.name AS ownerName
+            FROM tenants t
+            JOIN users u ON u.tenant_id = t.id AND u.role = 'OWNER'
+            WHERE t.id = :tenantId
+            ORDER BY u.created_at ASC
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<TenantBillingProfileProjection> findBillingProfileByTenantId(@Param("tenantId") UUID tenantId);
+
+    interface TenantBillingProfileProjection {
+        String getShopName();
+        String getDocument();
+        String getPhone();
+        String getOwnerEmail();
+        String getOwnerName();
+    }
+
     @Query("""
             SELECT s FROM TenantSubscription s
             WHERE s.billingExempt = false

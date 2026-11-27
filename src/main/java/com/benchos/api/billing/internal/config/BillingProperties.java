@@ -10,6 +10,67 @@ public class BillingProperties {
     private boolean enforcementEnabled = true;
     private String expirationCron = "0 15 3 * * *";
     private String expirationZone = "America/Sao_Paulo";
+    private AsaasProperties asaas = new AsaasProperties();
+
+    public AsaasProperties getAsaas() {
+        return asaas;
+    }
+
+    public void setAsaas(AsaasProperties asaas) {
+        this.asaas = asaas != null ? asaas : new AsaasProperties();
+    }
+
+    public static class AsaasProperties {
+        private String baseUrl = "https://api-sandbox.asaas.com/v3";
+        private String apiKey = "";
+        private String webhookToken = "";
+        private int connectTimeoutMs = 5000;
+        private int readTimeoutMs = 10000;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getApiKey() {
+            return apiKey;
+        }
+
+        public void setApiKey(String apiKey) {
+            this.apiKey = apiKey != null ? apiKey.trim() : "";
+        }
+
+        public String getWebhookToken() {
+            return webhookToken;
+        }
+
+        public void setWebhookToken(String webhookToken) {
+            this.webhookToken = webhookToken != null ? webhookToken.trim() : "";
+        }
+
+        public int getConnectTimeoutMs() {
+            return connectTimeoutMs;
+        }
+
+        public void setConnectTimeoutMs(int connectTimeoutMs) {
+            this.connectTimeoutMs = Math.max(1000, connectTimeoutMs);
+        }
+
+        public int getReadTimeoutMs() {
+            return readTimeoutMs;
+        }
+
+        public void setReadTimeoutMs(int readTimeoutMs) {
+            this.readTimeoutMs = Math.max(1000, readTimeoutMs);
+        }
+
+        public boolean isConfigured() {
+            return baseUrl != null && !baseUrl.isBlank() && apiKey != null && !apiKey.isBlank();
+        }
+    }
 
     public int getTrialDays() {
         return trialDays;
