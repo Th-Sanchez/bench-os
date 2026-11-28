@@ -139,6 +139,9 @@ benchos:
     enforcement-enabled: ${BILLING_ENFORCEMENT_ENABLED:true}
     expiration-cron: ${BILLING_EXPIRATION_CRON:0 15 3 * * *}
     expiration-zone: ${BILLING_EXPIRATION_ZONE:America/Sao_Paulo}
+    trial-reminder-cron: ${BILLING_TRIAL_REMINDER_CRON:0 0 9 * * *}
+    trial-reminder-days-before: ${BILLING_TRIAL_REMINDER_DAYS_BEFORE:3}
+    web-app-url: ${WEB_APP_URL:https://app.benchos.app.br}
     asaas:
       base-url: ${ASAAS_API_URL:https://api-sandbox.asaas.com/v3}
       api-key: ${ASAAS_API_KEY:}

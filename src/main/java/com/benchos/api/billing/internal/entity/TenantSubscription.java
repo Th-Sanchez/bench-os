@@ -50,6 +50,9 @@ public class TenantSubscription {
     @Column(name = "trial_ends_at")
     private Instant trialEndsAt;
 
+    @Column(name = "trial_reminder_sent_at")
+    private Instant trialReminderSentAt;
+
     @Column(name = "current_period_start")
     private Instant currentPeriodStart;
 
@@ -276,6 +279,15 @@ public class TenantSubscription {
 
     public int getMaxActiveUsers() {
         return maxActiveUsers;
+    }
+
+    public void markTrialReminderSent(Instant now) {
+        this.trialReminderSentAt = now;
+        this.updatedAt = now;
+    }
+
+    public Instant getTrialReminderSentAt() {
+        return trialReminderSentAt;
     }
 
     public Instant getTrialEndsAt() {

@@ -48,6 +48,20 @@ public interface TenantSubscriptionRepository extends JpaRepository<TenantSubscr
     @Query("""
             SELECT s FROM TenantSubscription s
             WHERE s.billingExempt = false
+              AND s.status = com.benchos.api.billing.SubscriptionStatus.TRIALING
+              AND s.trialReminderSentAt IS NULL
+              AND s.trialEndsAt IS NOT NULL
+              AND s.trialEndsAt > :now
+              AND s.trialEndsAt <= :threshold
+            """)
+    List<TenantSubscription> findTrialsDueForReminder(
+            @Param("now") Instant now,
+            @Param("threshold") Instant threshold
+    );
+
+    @Query("""
+            SELECT s FROM TenantSubscription s
+            WHERE s.billingExempt = false
               AND (
                     (s.status = com.benchos.api.billing.SubscriptionStatus.TRIALING AND s.trialEndsAt IS NOT NULL AND s.trialEndsAt <= :now)
                  OR (s.status = com.benchos.api.billing.SubscriptionStatus.PAST_DUE AND s.gracePeriodEndsAt IS NOT NULL AND s.gracePeriodEndsAt <= :now)

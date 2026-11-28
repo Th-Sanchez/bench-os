@@ -268,6 +268,27 @@ class BillingSubscriptionIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void trialReminderJobSendsOnceWhenWithinThreshold() throws Exception {
+        RegisteredShop shop = registerShop("Oficina Lembrete", "owner@reminder.com");
+
+        jdbcTemplate.update(
+                "UPDATE tenant_subscriptions SET trial_ends_at = ? WHERE tenant_id = ?",
+                Timestamp.from(Instant.now().plus(Duration.ofDays(2))),
+                shop.tenantId()
+        );
+
+        int firstRun = subscriptionService.sendTrialEndingReminders();
+        assertThat(firstRun).isEqualTo(1);
+
+        // Second run must be idempotent (already marked trial_reminder_sent_at)
+        int secondRun = subscriptionService.sendTrialEndingReminders();
+        assertThat(secondRun).isEqualTo(0);
+
+        TenantSubscription persisted = subscriptionRepository.findByTenantId(shop.tenantId()).orElseThrow();
+        assertThat(persisted.getTrialReminderSentAt()).isNotNull();
+    }
+
     private RegisteredShop registerShop(String shopName, String email) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)

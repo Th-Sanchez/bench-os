@@ -10,7 +10,36 @@ public class BillingProperties {
     private boolean enforcementEnabled = true;
     private String expirationCron = "0 15 3 * * *";
     private String expirationZone = "America/Sao_Paulo";
+    private String trialReminderCron = "0 0 9 * * *";
+    private int trialReminderDaysBefore = 3;
+    private String webAppUrl = "https://app.benchos.app.br";
     private AsaasProperties asaas = new AsaasProperties();
+
+    public String getTrialReminderCron() {
+        return trialReminderCron;
+    }
+
+    public void setTrialReminderCron(String trialReminderCron) {
+        this.trialReminderCron = trialReminderCron;
+    }
+
+    public int getTrialReminderDaysBefore() {
+        return trialReminderDaysBefore;
+    }
+
+    public void setTrialReminderDaysBefore(int trialReminderDaysBefore) {
+        this.trialReminderDaysBefore = Math.max(1, trialReminderDaysBefore);
+    }
+
+    public String getWebAppUrl() {
+        return webAppUrl;
+    }
+
+    public void setWebAppUrl(String webAppUrl) {
+        this.webAppUrl = (webAppUrl != null && !webAppUrl.isBlank())
+                ? webAppUrl.trim().replaceAll("/+$", "")
+                : "https://app.benchos.app.br";
+    }
 
     public AsaasProperties getAsaas() {
         return asaas;

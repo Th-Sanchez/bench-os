@@ -16,6 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -32,13 +33,16 @@ public class SubscriptionService implements SubscriptionAccessQuery, Subscriptio
 
     private final TenantSubscriptionRepository subscriptionRepository;
     private final BillingProperties billingProperties;
+    private final BillingEmailService billingEmailService;
 
     public SubscriptionService(
             TenantSubscriptionRepository subscriptionRepository,
-            BillingProperties billingProperties
+            BillingProperties billingProperties,
+            BillingEmailService billingEmailService
     ) {
         this.subscriptionRepository = subscriptionRepository;
         this.billingProperties = billingProperties;
+        this.billingEmailService = billingEmailService;
     }
 
     @Override
@@ -189,6 +193,31 @@ public class SubscriptionService implements SubscriptionAccessQuery, Subscriptio
         }
         subscriptionRepository.saveAll(due);
         log.info("Marked {} overdue/expired tenant subscription(s) as EXPIRED", due.size());
+        return due.size();
+    }
+
+    @Scheduled(
+            cron = "${benchos.billing.trial-reminder-cron:0 0 9 * * *}",
+            zone = "${benchos.billing.expiration-zone:America/Sao_Paulo}"
+    )
+    @Transactional
+    public int sendTrialEndingReminders() {
+        Instant now = Instant.now();
+        Instant threshold = now.plus(Duration.ofDays(billingProperties.getTrialReminderDaysBefore()));
+        List<TenantSubscription> due = subscriptionRepository.findTrialsDueForReminder(now, threshold);
+        if (due.isEmpty()) {
+            return 0;
+        }
+        for (TenantSubscription sub : due) {
+            Integer daysRemaining = sub.daysRemainingInTrial(now);
+            billingEmailService.sendTrialEndingSoonEmail(
+                    sub.getTenantId(),
+                    daysRemaining != null ? daysRemaining : billingProperties.getTrialReminderDaysBefore()
+            );
+            sub.markTrialReminderSent(now);
+        }
+        subscriptionRepository.saveAll(due);
+        log.info("Sent {} trial-ending reminder email(s)", due.size());
         return due.size();
     }
 

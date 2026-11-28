@@ -35,17 +35,20 @@ public class AsaasWebhookService {
     private final BillingProperties billingProperties;
     private final TenantSubscriptionRepository subscriptionRepository;
     private final BillingWebhookEventRepository webhookEventRepository;
+    private final BillingEmailService billingEmailService;
     private final ObjectMapper objectMapper;
 
     public AsaasWebhookService(
             BillingProperties billingProperties,
             TenantSubscriptionRepository subscriptionRepository,
             BillingWebhookEventRepository webhookEventRepository,
+            BillingEmailService billingEmailService,
             ObjectMapper objectMapper
     ) {
         this.billingProperties = billingProperties;
         this.subscriptionRepository = subscriptionRepository;
         this.webhookEventRepository = webhookEventRepository;
+        this.billingEmailService = billingEmailService;
         this.objectMapper = objectMapper;
     }
 
@@ -127,6 +130,7 @@ public class AsaasWebhookService {
 
         switch (eventType) {
             case "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED" -> {
+                boolean wasNotActive = sub.getStatus() != SubscriptionStatus.ACTIVE || sub.getPendingPlanCode() != null;
                 PlanCode plan = resolveActivatedPlan(sub, payment, subscriptionNode);
                 Instant periodEnd = resolvePeriodEnd(payment, now);
                 String customerId = textOrNull(payment, "customer");
@@ -144,6 +148,9 @@ public class AsaasWebhookService {
                 subscriptionRepository.save(sub);
                 log.info("Activated BenchOS subscription for tenant={} plan={} periodEnd={}",
                         sub.getTenantId(), plan, periodEnd);
+                if (wasNotActive) {
+                    billingEmailService.sendSubscriptionActivatedEmail(sub.getTenantId(), plan);
+                }
             }
             case "PAYMENT_CREATED" -> {
                 sub.updateLatestInvoiceUrl(invoiceUrl, now);
@@ -156,6 +163,11 @@ public class AsaasWebhookService {
                     subscriptionRepository.save(sub);
                     log.warn("Marked subscription PAST_DUE for tenant={} graceEnds={}",
                             sub.getTenantId(), graceEnds);
+                    billingEmailService.sendPaymentOverdueEmail(
+                            sub.getTenantId(),
+                            sub.getLatestInvoiceUrl(),
+                            billingProperties.getGracePeriodDays()
+                    );
                 }
             }
             case "SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED" -> {
