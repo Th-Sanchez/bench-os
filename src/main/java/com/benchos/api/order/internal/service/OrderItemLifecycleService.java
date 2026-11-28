@@ -7,7 +7,6 @@ import com.benchos.api.iam.TenantSettingsQuery;
 import com.benchos.api.iam.TenantSettingsSnapshot;
 import com.benchos.api.iam.UserDirectoryQuery;
 import com.benchos.api.iam.UserSnapshot;
-import com.benchos.api.iam.WorkingDaysCalculator;
 import com.benchos.api.order.ItemStatus;
 import com.benchos.api.order.OrderItemDeliveredEvent;
 import com.benchos.api.order.OrderItemStatusChangedEvent;
@@ -74,6 +73,7 @@ public class OrderItemLifecycleService {
     private final ServiceOrderRepository serviceOrderRepository;
     private final ServiceOrderItemRepository serviceOrderItemRepository;
     private final QuoteOptionRepository quoteOptionRepository;
+    private final EstimatedCompletionDateResolver estimatedCompletionDateResolver;
     private final TenantSettingsQuery tenantSettingsQuery;
     private final CustomerQuery customerQuery;
     private final UserDirectoryQuery userDirectoryQuery;
@@ -84,6 +84,7 @@ public class OrderItemLifecycleService {
             ServiceOrderRepository serviceOrderRepository,
             ServiceOrderItemRepository serviceOrderItemRepository,
             QuoteOptionRepository quoteOptionRepository,
+            EstimatedCompletionDateResolver estimatedCompletionDateResolver,
             TenantSettingsQuery tenantSettingsQuery,
             CustomerQuery customerQuery,
             UserDirectoryQuery userDirectoryQuery,
@@ -93,6 +94,7 @@ public class OrderItemLifecycleService {
         this.serviceOrderRepository = serviceOrderRepository;
         this.serviceOrderItemRepository = serviceOrderItemRepository;
         this.quoteOptionRepository = quoteOptionRepository;
+        this.estimatedCompletionDateResolver = estimatedCompletionDateResolver;
         this.tenantSettingsQuery = tenantSettingsQuery;
         this.customerQuery = customerQuery;
         this.userDirectoryQuery = userDirectoryQuery;
@@ -189,8 +191,11 @@ public class OrderItemLifecycleService {
             LocalDate estimatedDate = null;
             if (request.status() == ItemStatus.APPROVED) {
                 TenantSettingsSnapshot settings = tenantSettingsQuery.getSettings(tenantId);
-                LocalDate today = LocalDate.now(WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
-                estimatedDate = settings.calculateEstimatedCompletionDate(today);
+                estimatedDate = estimatedCompletionDateResolver.resolveForApproval(
+                        settings,
+                        tenantId,
+                        item.getId()
+                );
 
                 List<QuoteOption> options = quoteOptionRepository
                         .findAllByTenantIdAndServiceOrderItemIdOrderByOptionIndexAsc(tenantId, item.getId());

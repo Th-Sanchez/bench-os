@@ -448,6 +448,54 @@ class ServiceOrderLifecycleIntegrationTest {
                 .andExpect(jsonPath("$.items[0].approvedAt").isNotEmpty())
                 .andExpect(jsonPath("$.items[0].estimatedCompletionDate").isNotEmpty());
 
+        // Configure daily repair capacity = 1 and approve a second item -> must spill to next working day!
+        mockMvc.perform(put("/api/v1/tenant/settings")
+                        .header("Authorization", "Bearer " + shop.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "defaultLaborCost", new BigDecimal("50.00"),
+                                "defaultEstimatedDays", 3,
+                                "abandonmentDays", 180,
+                                "whatsappQuoteTemplate", "Orcamento {totalPrice}",
+                                "dailyRepairCapacity", 1
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyRepairCapacity").value(1));
+
+        JsonNode overflowOrder = createOrder(shop.token(), customerId, null, List.of(
+                Map.of("applianceType", "Fan", "brand", "Arno", "voltage", "V110", "reportedIssue", "Not spinning")
+        ));
+        UUID overflowOrderId = UUID.fromString(overflowOrder.get("id").asString());
+        UUID overflowItemId = UUID.fromString(overflowOrder.get("items").get(0).get("id").asString());
+        transition(shop.token(), overflowOrderId, overflowItemId, "DIAGNOSING", null).andExpect(status().isOk());
+        updateQuote(shop.token(), overflowOrderId, overflowItemId, "Bushing", "50.00", "20.00", "0.00", 90).andExpect(status().isOk());
+        transition(shop.token(), overflowOrderId, overflowItemId, "QUOTE_SENT", null).andExpect(status().isOk());
+
+        LocalDate todayWorkshop = LocalDate.now(com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
+        LocalDate firstSlot = com.benchos.api.iam.WorkingDaysCalculator.addWorkingDays(
+                todayWorkshop, 3, com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKING_DAYS
+        );
+        LocalDate spilledSlot = com.benchos.api.iam.WorkingDaysCalculator.addWorkingDays(
+                firstSlot, 1, com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKING_DAYS
+        );
+        transition(shop.token(), overflowOrderId, overflowItemId, "APPROVED", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estimatedCompletionDate").value(spilledSlot.toString()));
+
+        // Clearing dailyRepairCapacity resets back to null (unlimited)
+        mockMvc.perform(put("/api/v1/tenant/settings")
+                        .header("Authorization", "Bearer " + shop.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "defaultLaborCost", new BigDecimal("50.00"),
+                                "defaultEstimatedDays", 3,
+                                "abandonmentDays", 180,
+                                "whatsappQuoteTemplate", "Orcamento {totalPrice}",
+                                "clearDailyRepairCapacity", true
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyRepairCapacity").value(org.hamcrest.Matchers.nullValue()));
+
         // Duplicate decision on already-approved item -> 422
         mockMvc.perform(post("/api/v1/public/orders/{publicToken}/items/1/reject", publicToken))
                 .andExpect(status().is(422));

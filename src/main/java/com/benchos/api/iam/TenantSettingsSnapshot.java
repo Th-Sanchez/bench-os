@@ -15,6 +15,7 @@ public record TenantSettingsSnapshot(
         BigDecimal defaultLaborCost,
         int defaultEstimatedDays,
         List<DayOfWeek> workingDays,
+        Integer dailyRepairCapacity,
         int abandonmentDays,
         String whatsappIntakeTemplate,
         String whatsappQuoteTemplate,

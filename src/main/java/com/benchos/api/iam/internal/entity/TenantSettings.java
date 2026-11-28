@@ -52,6 +52,9 @@ public class TenantSettings {
     @Column(name = "working_days", nullable = false, length = 64)
     private String workingDays;
 
+    @Column(name = "daily_repair_capacity")
+    private Integer dailyRepairCapacity;
+
     @Column(name = "abandonment_days", nullable = false)
     private int abandonmentDays;
 
@@ -116,6 +119,7 @@ public class TenantSettings {
         settings.defaultLaborCost = DEFAULT_LABOR_COST;
         settings.defaultEstimatedDays = DEFAULT_ESTIMATED_DAYS;
         settings.workingDays = DEFAULT_WORKING_DAYS_RAW;
+        settings.dailyRepairCapacity = null;
         settings.abandonmentDays = DEFAULT_ABANDONMENT_DAYS;
         settings.whatsappIntakeTemplate = DEFAULT_WHATSAPP_INTAKE_TEMPLATE;
         settings.whatsappQuoteTemplate = DEFAULT_WHATSAPP_QUOTE_TEMPLATE;
@@ -289,6 +293,24 @@ public class TenantSettings {
         this.workingDays = normalized.stream()
                 .map(DayOfWeek::name)
                 .collect(Collectors.joining(","));
+    }
+
+    public Integer getDailyRepairCapacity() {
+        return dailyRepairCapacity;
+    }
+
+    public void updateDailyRepairCapacity(Integer requestedCapacity, Boolean clearCapacity) {
+        if (Boolean.TRUE.equals(clearCapacity)) {
+            this.dailyRepairCapacity = null;
+            return;
+        }
+        if (requestedCapacity == null) {
+            return;
+        }
+        if (requestedCapacity < 1) {
+            throw new BusinessRuleException("Daily repair capacity must be at least 1");
+        }
+        this.dailyRepairCapacity = requestedCapacity;
     }
 
     private static String normalizeOptionalText(String raw, int maxLength, String fieldName) {

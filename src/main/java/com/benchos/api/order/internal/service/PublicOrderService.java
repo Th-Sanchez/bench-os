@@ -4,7 +4,6 @@ import com.benchos.api.customer.CustomerQuery;
 import com.benchos.api.customer.CustomerSnapshot;
 import com.benchos.api.iam.TenantSettingsQuery;
 import com.benchos.api.iam.TenantSettingsSnapshot;
-import com.benchos.api.iam.WorkingDaysCalculator;
 import com.benchos.api.order.ItemStatus;
 import com.benchos.api.order.PublicQuoteRespondedEvent;
 import com.benchos.api.order.internal.entity.ItemPhoto;
@@ -42,6 +41,7 @@ public class PublicOrderService {
     private final ServiceOrderItemRepository serviceOrderItemRepository;
     private final ItemPhotoRepository itemPhotoRepository;
     private final QuoteOptionRepository quoteOptionRepository;
+    private final EstimatedCompletionDateResolver estimatedCompletionDateResolver;
     private final TenantSettingsQuery tenantSettingsQuery;
     private final CustomerQuery customerQuery;
     private final ObjectStorageService objectStorageService;
@@ -52,6 +52,7 @@ public class PublicOrderService {
             ServiceOrderItemRepository serviceOrderItemRepository,
             ItemPhotoRepository itemPhotoRepository,
             QuoteOptionRepository quoteOptionRepository,
+            EstimatedCompletionDateResolver estimatedCompletionDateResolver,
             TenantSettingsQuery tenantSettingsQuery,
             CustomerQuery customerQuery,
             ObjectStorageService objectStorageService,
@@ -61,6 +62,7 @@ public class PublicOrderService {
         this.serviceOrderItemRepository = serviceOrderItemRepository;
         this.itemPhotoRepository = itemPhotoRepository;
         this.quoteOptionRepository = quoteOptionRepository;
+        this.estimatedCompletionDateResolver = estimatedCompletionDateResolver;
         this.tenantSettingsQuery = tenantSettingsQuery;
         this.customerQuery = customerQuery;
         this.objectStorageService = objectStorageService;
@@ -108,8 +110,11 @@ public class PublicOrderService {
         }
 
         TenantSettingsSnapshot settings = tenantSettingsQuery.getSettings(item.getTenantId());
-        LocalDate today = LocalDate.now(WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
-        LocalDate estimatedDate = settings.calculateEstimatedCompletionDate(today);
+        LocalDate estimatedDate = estimatedCompletionDateResolver.resolveForApproval(
+                settings,
+                item.getTenantId(),
+                item.getId()
+        );
         item.transitionTo(ItemStatus.APPROVED, estimatedDate, null, now);
         serviceOrderItemRepository.saveAndFlush(item);
 

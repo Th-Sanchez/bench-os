@@ -6,13 +6,17 @@ import java.time.ZoneId;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Pure date calculator that advances a starting date by a number of workshop working days,
- * skipping days of the week when the shop is closed (e.g. Sunday or weekends).
+ * skipping days of the week when the shop is closed (e.g. Sunday or weekends) and optionally
+ * respecting daily repair capacity limits.
  */
 public final class WorkingDaysCalculator {
+
+    private static final int MAX_CAPACITY_SEARCH_STEPS = 365;
 
     public static final ZoneId DEFAULT_WORKSHOP_ZONE = ZoneId.of("America/Sao_Paulo");
 
@@ -67,5 +71,35 @@ public final class WorkingDaysCalculator {
             }
         }
         return cursor;
+    }
+
+    /**
+     * Finds the earliest working date on or after {@code baseDate} whose scheduled active repair count
+     * is strictly below {@code dailyRepairCapacity}. When {@code dailyRepairCapacity} is null or less than 1
+     * (unlimited), returns {@code baseDate} unchanged.
+     */
+    public static LocalDate findNextAvailableWorkingDate(
+            LocalDate baseDate,
+            Collection<DayOfWeek> workingDays,
+            Integer dailyRepairCapacity,
+            Map<LocalDate, Long> scheduledCountsByDate
+    ) {
+        if (baseDate == null) {
+            throw new IllegalArgumentException("baseDate is required");
+        }
+        if (dailyRepairCapacity == null || dailyRepairCapacity < 1) {
+            return baseDate;
+        }
+        Map<LocalDate, Long> counts = scheduledCountsByDate == null ? Map.of() : scheduledCountsByDate;
+
+        LocalDate candidate = baseDate;
+        for (int step = 0; step < MAX_CAPACITY_SEARCH_STEPS; step++) {
+            long booked = counts.getOrDefault(candidate, 0L);
+            if (booked < dailyRepairCapacity) {
+                return candidate;
+            }
+            candidate = addWorkingDays(candidate, 1, workingDays);
+        }
+        return candidate;
     }
 }

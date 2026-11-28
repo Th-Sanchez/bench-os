@@ -25,6 +25,8 @@ public record UpdateTenantSettingsRequest(
         @Size(max = 60) String pixReceiverCity,
         Boolean technicianAssignmentEnabled,
         CommissionBasis commissionBasis,
-        List<DayOfWeek> workingDays
+        List<DayOfWeek> workingDays,
+        @Min(1) Integer dailyRepairCapacity,
+        Boolean clearDailyRepairCapacity
 ) {
 }

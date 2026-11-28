@@ -46,6 +46,7 @@ public class TenantSettingsService implements TenantSettingsQuery {
                 settings.getDefaultLaborCost(),
                 settings.getDefaultEstimatedDays(),
                 settings.getWorkingDaysList(),
+                settings.getDailyRepairCapacity(),
                 settings.getAbandonmentDays(),
                 settings.getWhatsappIntakeTemplate(),
                 settings.getWhatsappQuoteTemplate(),
@@ -114,6 +115,7 @@ public class TenantSettingsService implements TenantSettingsQuery {
                 request.commissionBasis()
         );
         settings.updateWorkingDays(request.workingDays());
+        settings.updateDailyRepairCapacity(request.dailyRepairCapacity(), request.clearDailyRepairCapacity());
         return TenantSettingsResponse.from(tenantSettingsRepository.save(settings));
     }
 

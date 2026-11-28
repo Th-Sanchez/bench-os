@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -74,5 +75,35 @@ class WorkingDaysCalculatorTest {
         LocalDate friday = LocalDate.of(2026, 11, 27);
         assertThat(WorkingDaysCalculator.addWorkingDays(friday, 3, List.of(DayOfWeek.values())))
                 .isEqualTo(LocalDate.of(2026, 11, 30));
+    }
+
+    @Test
+    void rollsOverToNextAvailableWorkingDayWhenDailyCapacityIsFull() {
+        // 2026-11-27 is Friday; Mon-Fri shop with capacity = 2
+        LocalDate friday = LocalDate.of(2026, 11, 27);
+        LocalDate monday = LocalDate.of(2026, 11, 30);
+        LocalDate tuesday = LocalDate.of(2026, 12, 1);
+
+        Map<LocalDate, Long> booked = Map.of(
+                friday, 2L,
+                monday, 2L,
+                tuesday, 1L
+        );
+
+        // Friday full (2/2), Sat & Sun skipped, Monday full (2/2) -> lands on Tuesday (1/2)
+        LocalDate result = WorkingDaysCalculator.findNextAvailableWorkingDate(friday, MON_TO_FRI, 2, booked);
+        assertThat(result).isEqualTo(tuesday);
+    }
+
+    @Test
+    void returnsBaseDateUnchangedWhenDailyCapacityIsNull() {
+        LocalDate friday = LocalDate.of(2026, 11, 27);
+        LocalDate result = WorkingDaysCalculator.findNextAvailableWorkingDate(
+                friday,
+                MON_TO_FRI,
+                null,
+                Map.of(friday, 99L)
+        );
+        assertThat(result).isEqualTo(friday);
     }
 }
