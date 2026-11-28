@@ -8,6 +8,7 @@ import com.benchos.api.order.internal.web.dto.DeliverItemRequest;
 import com.benchos.api.order.internal.web.dto.ServiceOrderItemResponse;
 import com.benchos.api.order.internal.web.dto.ServiceOrderResponse;
 import com.benchos.api.order.internal.web.dto.TransitionItemStatusRequest;
+import com.benchos.api.order.internal.web.dto.UpdateEstimatedCompletionDateRequest;
 import com.benchos.api.order.internal.web.dto.UpdateItemQuoteRequest;
 import com.benchos.api.order.internal.web.dto.WhatsappLinkResponse;
 import jakarta.validation.Valid;
@@ -57,6 +58,16 @@ public class OrderItemLifecycleController {
             @Valid @RequestBody AssignTechnicianRequest request
     ) {
         return lifecycleService.assignTechnician(orderId, itemId, request);
+    }
+
+    @PatchMapping("/estimated-completion-date")
+    @PreAuthorize("hasAnyRole('OWNER', 'ATTENDANT', 'TECHNICIAN')")
+    public ServiceOrderItemResponse updateEstimatedCompletionDate(
+            @PathVariable UUID orderId,
+            @PathVariable UUID itemId,
+            @Valid @RequestBody(required = false) UpdateEstimatedCompletionDateRequest request
+    ) {
+        return lifecycleService.updateEstimatedCompletionDate(orderId, itemId, request);
     }
 
     @PostMapping("/status")

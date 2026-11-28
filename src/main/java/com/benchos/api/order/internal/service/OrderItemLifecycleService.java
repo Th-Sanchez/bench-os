@@ -7,6 +7,7 @@ import com.benchos.api.iam.TenantSettingsQuery;
 import com.benchos.api.iam.TenantSettingsSnapshot;
 import com.benchos.api.iam.UserDirectoryQuery;
 import com.benchos.api.iam.UserSnapshot;
+import com.benchos.api.iam.WorkingDaysCalculator;
 import com.benchos.api.order.ItemStatus;
 import com.benchos.api.order.OrderItemDeliveredEvent;
 import com.benchos.api.order.OrderItemStatusChangedEvent;
@@ -25,6 +26,7 @@ import com.benchos.api.order.internal.web.dto.QuoteOptionRequest;
 import com.benchos.api.order.internal.web.dto.QuoteOptionResponse;
 import com.benchos.api.order.internal.web.dto.ServiceOrderItemResponse;
 import com.benchos.api.order.internal.web.dto.TransitionItemStatusRequest;
+import com.benchos.api.order.internal.web.dto.UpdateEstimatedCompletionDateRequest;
 import com.benchos.api.order.internal.web.dto.UpdateItemQuoteRequest;
 import com.benchos.api.order.internal.web.dto.WhatsappLinkResponse;
 import com.benchos.api.shared.exception.BusinessRuleException;
@@ -41,7 +43,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -188,7 +189,8 @@ public class OrderItemLifecycleService {
             LocalDate estimatedDate = null;
             if (request.status() == ItemStatus.APPROVED) {
                 TenantSettingsSnapshot settings = tenantSettingsQuery.getSettings(tenantId);
-                estimatedDate = LocalDate.now(ZoneOffset.UTC).plusDays(settings.defaultEstimatedDays());
+                LocalDate today = LocalDate.now(WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
+                estimatedDate = settings.calculateEstimatedCompletionDate(today);
 
                 List<QuoteOption> options = quoteOptionRepository
                         .findAllByTenantIdAndServiceOrderItemIdOrderByOptionIndexAsc(tenantId, item.getId());
@@ -251,6 +253,25 @@ public class OrderItemLifecycleService {
         if (Boolean.TRUE.equals(request.clearCommissionOverride())) {
             item.clearCommissionOverride(now);
         }
+
+        ServiceOrderItem saved = serviceOrderItemRepository.saveAndFlush(item);
+        return toItemResponse(saved, tenantId);
+    }
+
+    @Transactional
+    public ServiceOrderItemResponse updateEstimatedCompletionDate(
+            UUID orderId,
+            UUID itemId,
+            UpdateEstimatedCompletionDateRequest request
+    ) {
+        UUID tenantId = TenantContext.requireCurrentTenant();
+        ServiceOrderItem item = findItemForUpdateOrThrow(orderId, itemId, tenantId);
+        Instant now = Instant.now();
+
+        item.updateEstimatedCompletionDate(
+                request != null ? request.estimatedCompletionDate() : null,
+                now
+        );
 
         ServiceOrderItem saved = serviceOrderItemRepository.saveAndFlush(item);
         return toItemResponse(saved, tenantId);

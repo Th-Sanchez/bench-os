@@ -4,6 +4,7 @@ import com.benchos.api.customer.CustomerQuery;
 import com.benchos.api.customer.CustomerSnapshot;
 import com.benchos.api.iam.TenantSettingsQuery;
 import com.benchos.api.iam.TenantSettingsSnapshot;
+import com.benchos.api.iam.WorkingDaysCalculator;
 import com.benchos.api.order.ItemStatus;
 import com.benchos.api.order.PublicQuoteRespondedEvent;
 import com.benchos.api.order.internal.entity.ItemPhoto;
@@ -29,7 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -108,7 +108,8 @@ public class PublicOrderService {
         }
 
         TenantSettingsSnapshot settings = tenantSettingsQuery.getSettings(item.getTenantId());
-        LocalDate estimatedDate = LocalDate.now(ZoneOffset.UTC).plusDays(settings.defaultEstimatedDays());
+        LocalDate today = LocalDate.now(WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
+        LocalDate estimatedDate = settings.calculateEstimatedCompletionDate(today);
         item.transitionTo(ItemStatus.APPROVED, estimatedDate, null, now);
         serviceOrderItemRepository.saveAndFlush(item);
 

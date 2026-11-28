@@ -184,13 +184,38 @@ class ServiceOrderLifecycleIntegrationTest {
                         .header("Authorization", "Bearer " + shopB.token()))
                 .andExpect(status().isNotFound());
 
-        // Approve Item 1 -> calculates estimatedCompletionDate = today + 5 days
-        LocalDate expectedEstimate = LocalDate.now(ZoneOffset.UTC).plusDays(5);
+        // Approve Item 1 -> calculates estimatedCompletionDate using workshop working days (default Mon-Fri)
+        LocalDate todayWorkshop = LocalDate.now(com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
+        LocalDate expectedEstimate = com.benchos.api.iam.WorkingDaysCalculator.addWorkingDays(
+                todayWorkshop,
+                5,
+                com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKING_DAYS
+        );
         transition(shopA.token(), orderId, item1Id, "APPROVED", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.estimatedCompletionDate").value(expectedEstimate.toString()))
                 .andExpect(jsonPath("$.approvedAt").isNotEmpty());
+
+        // Manually override estimatedCompletionDate (e.g. holiday / busy week)
+        LocalDate manualDate = expectedEstimate.plusDays(4);
+        mockMvc.perform(patch("/api/v1/orders/{orderId}/items/{itemId}/estimated-completion-date", orderId, item1Id)
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "estimatedCompletionDate", manualDate.toString()
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estimatedCompletionDate").value(manualDate.toString()));
+
+        // Cross-tenant manual deadline update returns 404
+        mockMvc.perform(patch("/api/v1/orders/{orderId}/items/{itemId}/estimated-completion-date", orderId, item1Id)
+                        .header("Authorization", "Bearer " + shopB.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "estimatedCompletionDate", manualDate.plusDays(1).toString()
+                        ))))
+                .andExpect(status().isNotFound());
 
         // Price lock after APPROVED -> 422
         updateQuote(shopA.token(), orderId, item1Id, "Attempt edit", "120.00", "150.00", "0.00", 90)

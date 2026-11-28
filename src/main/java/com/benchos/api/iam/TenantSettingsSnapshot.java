@@ -1,6 +1,8 @@
 package com.benchos.api.iam;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,6 +14,7 @@ public record TenantSettingsSnapshot(
         UUID tenantId,
         BigDecimal defaultLaborCost,
         int defaultEstimatedDays,
+        List<DayOfWeek> workingDays,
         int abandonmentDays,
         String whatsappIntakeTemplate,
         String whatsappQuoteTemplate,
@@ -31,4 +34,7 @@ public record TenantSettingsSnapshot(
         boolean technicianAssignmentEnabled,
         CommissionBasis commissionBasis
 ) {
+    public LocalDate calculateEstimatedCompletionDate(LocalDate startDate) {
+        return WorkingDaysCalculator.addWorkingDays(startDate, defaultEstimatedDays, workingDays);
+    }
 }

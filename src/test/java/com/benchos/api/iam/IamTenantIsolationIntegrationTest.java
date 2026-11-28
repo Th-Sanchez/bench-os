@@ -122,17 +122,34 @@ class IamTenantIsolationIntegrationTest {
                                 "defaultLaborCost", new BigDecimal("85.50"),
                                 "defaultEstimatedDays", 5,
                                 "abandonmentDays", 180,
-                                "whatsappQuoteTemplate", "Custom Shop A template"
+                                "whatsappQuoteTemplate", "Custom Shop A template",
+                                "workingDays", List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY")
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultLaborCost").value(85.50))
-                .andExpect(jsonPath("$.defaultEstimatedDays").value(5));
+                .andExpect(jsonPath("$.defaultEstimatedDays").value(5))
+                .andExpect(jsonPath("$.workingDays.length()").value(6));
+
+        // Rejects empty workingDays list with 422
+        mockMvc.perform(put("/api/v1/tenant/settings")
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "defaultLaborCost", new BigDecimal("85.50"),
+                                "defaultEstimatedDays", 5,
+                                "abandonmentDays", 180,
+                                "whatsappQuoteTemplate", "Custom Shop A template",
+                                "workingDays", List.of()
+                        ))))
+                .andExpect(status().is(422));
 
         TenantSettingsSnapshot shopASnapshot = tenantSettingsQuery.getSettings(shopA.tenantId());
         TenantSettingsSnapshot shopBSnapshot = tenantSettingsQuery.getSettings(shopB.tenantId());
         assertThat(shopASnapshot.defaultLaborCost()).isEqualByComparingTo("85.50");
+        assertThat(shopASnapshot.workingDays()).hasSize(6);
         assertThat(shopBSnapshot.defaultLaborCost()).isEqualByComparingTo("0.00");
         assertThat(shopBSnapshot.defaultEstimatedDays()).isEqualTo(3);
+        assertThat(shopBSnapshot.workingDays()).containsExactlyElementsOf(WorkingDaysCalculator.DEFAULT_WORKING_DAYS);
         assertThat(shopBSnapshot.abandonmentDays()).isEqualTo(180);
 
         // Hibernate @Filter isolates plain findAll() queries automatically inside @Transactional

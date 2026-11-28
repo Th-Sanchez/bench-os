@@ -230,14 +230,20 @@ class PushNotificationsIntegrationTest {
         createStoreCreditExpense(shop.token(), supplierId, "Magnetron", "150.00", today.minusDays(2));
         createStoreCreditExpense(shop.token(), supplierId, "Capacitor", "80.00", today);
 
-        // 2. Create an approved order item whose estimatedCompletionDate is today + 3 days
+        // 2. Create an approved order item and capture its calculated working-days estimatedCompletionDate
         UUID customerId = createCustomer(shop.token(), "João Lima", "11977776666");
         CreatedOrder order = createOrderWithQuotedItem(shop.token(), customerId);
-        mockMvc.perform(post("/api/v1/orders/{orderId}/items/{itemId}/status", order.orderId(), order.itemId())
+        MvcResult approveResult = mockMvc.perform(post("/api/v1/orders/{orderId}/items/{itemId}/status", order.orderId(), order.itemId())
                         .header("Authorization", "Bearer " + shop.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", "APPROVED"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn();
+        LocalDate itemEstimatedDate = LocalDate.parse(
+                objectMapper.readTree(approveResult.getResponse().getContentAsString())
+                        .get("estimatedCompletionDate")
+                        .asString()
+        );
 
         clearInvocations(pushNotificationSender);
 
@@ -255,8 +261,8 @@ class PushNotificationsIntegrationTest {
 
         clearInvocations(pushNotificationSender);
 
-        // Run order deadline alert job on reference date = today + 3 days (item due that day)
-        int orderNotified = orderDeadlineAlertJob.dispatchDeadlineAlerts(today.plusDays(3));
+        // Run order deadline alert job on reference date = itemEstimatedDate (item due that day)
+        int orderNotified = orderDeadlineAlertJob.dispatchDeadlineAlerts(itemEstimatedDate);
         assertThat(orderNotified).isEqualTo(1);
 
         ArgumentCaptor<List<PushMessage>> orderCaptor = ArgumentCaptor.forClass(List.class);
