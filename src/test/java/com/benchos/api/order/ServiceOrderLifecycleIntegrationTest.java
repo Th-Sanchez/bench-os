@@ -416,10 +416,25 @@ class ServiceOrderLifecycleIntegrationTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Acompanhamento de reparo")));
 
-        // Move both items to QUOTE_SENT
+        // Move item 1 to DIAGNOSING and fill draft quote: public /track must NOT expose diagnosis or price yet
         transition(shop.token(), orderId, item1Id, "DIAGNOSING", null).andExpect(status().isOk());
         updateQuote(shop.token(), orderId, item1Id, "Capacitor", "80.00", "40.00", "0.00", 90).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/public/orders/{publicToken}", publicToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].status").value("DIAGNOSING"))
+                .andExpect(jsonPath("$.items[0].technicalDiagnosis").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[0].totalPrice").value(0))
+                .andExpect(jsonPath("$.items[0].quoteOptions").isEmpty());
+
+        // Release quote (QUOTE_SENT) -> public /track now exposes diagnosis and price
         transition(shop.token(), orderId, item1Id, "QUOTE_SENT", null).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/public/orders/{publicToken}", publicToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].status").value("QUOTE_SENT"))
+                .andExpect(jsonPath("$.items[0].technicalDiagnosis").value("Capacitor"))
+                .andExpect(jsonPath("$.items[0].totalPrice").value(120.00));
 
         transition(shop.token(), orderId, item2Id, "DIAGNOSING", null).andExpect(status().isOk());
         updateQuote(shop.token(), orderId, item2Id, "Motor burnt", "80.00", "90.00", "0.00", 90).andExpect(status().isOk());

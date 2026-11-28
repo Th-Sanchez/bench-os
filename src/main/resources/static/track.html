@@ -1019,7 +1019,8 @@
             return '<div class="' + cls + '"></div>';
           }).join('');
 
-          const diagHtml = item.technicalDiagnosis
+          const quoteReleased = item.status !== 'RECEIVED' && item.status !== 'DIAGNOSING';
+          const diagHtml = quoteReleased && item.technicalDiagnosis
             ? '<div class="diag-box ' + (item.status === 'WAITING_PARTS' ? 'warn' : '') + '">' +
                 '<div class="overline">' + (item.status === 'WAITING_PARTS' ? 'STATUS DE PEÇA / DIAGNÓSTICO' : 'DIAGNÓSTICO TÉCNICO') + '</div>' +
                 '<div class="diag-body">' + escapeHtml(item.technicalDiagnosis) + '</div>' +
@@ -1062,8 +1063,8 @@
               '</div>'
             : '';
 
-          const priceValue = Number(item.totalPrice) || 0;
-          const quoteOptions = Array.isArray(item.quoteOptions) ? item.quoteOptions : [];
+          const priceValue = quoteReleased ? (Number(item.totalPrice) || 0) : 0;
+          const quoteOptions = quoteReleased && Array.isArray(item.quoteOptions) ? item.quoteOptions : [];
           const hasMultiOptions = item.status === 'QUOTE_SENT' && quoteOptions.length > 1;
           let selectedOpt = null;
           if (hasMultiOptions) {
