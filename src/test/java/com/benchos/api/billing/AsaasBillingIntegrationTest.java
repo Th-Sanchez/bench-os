@@ -186,7 +186,7 @@ class AsaasBillingIntegrationTest {
                 .andExpect(jsonPath("$.subscription.gatewayConfigured").value(true));
 
         assertThat(recordedCalls).contains("POST /v3/customers", "POST /v3/subscriptions");
-        assertThat(lastSubscriptionValue.get()).isEqualTo(99.0);
+        assertThat(lastSubscriptionValue.get()).isEqualTo(59.0);
 
         // 2. Webhook rejects missing or invalid token
         String paymentReceivedPayload = """
@@ -197,7 +197,7 @@ class AsaasBillingIntegrationTest {
                     "id": "pay_mock_001",
                     "customer": "cus_mock_001",
                     "subscription": "sub_mock_001",
-                    "value": 99.00,
+                    "value": 59.00,
                     "dueDate": "2026-12-27",
                     "invoiceUrl": "https://sandbox.asaas.com/i/pay_mock_001"
                   }
@@ -276,7 +276,7 @@ class AsaasBillingIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.planCode").value("SOLO"))
                 .andExpect(jsonPath("$.maxActiveUsers").value(1));
-        assertThat(lastSubscriptionValue.get()).isEqualTo(49.0);
+        assertThat(lastSubscriptionValue.get()).isEqualTo(39.0);
 
         // 7. Overdue webhook transitions to PAST_DUE with grace period
         String overduePayload = """
@@ -319,7 +319,7 @@ class AsaasBillingIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", shopName,
-                                "document", "12345678000199",
+                                "document", "11222333000181",
                                 "phone", "11999998888",
                                 "ownerName", "Dono Asaas",
                                 "email", email,

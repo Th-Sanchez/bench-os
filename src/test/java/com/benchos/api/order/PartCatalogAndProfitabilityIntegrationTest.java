@@ -78,7 +78,7 @@ class PartCatalogAndProfitabilityIntegrationTest {
     @Test
     void managesPartsCatalogWithTenantIsolationAndComputesRealRepairProfitability() throws Exception {
         String shopAToken = registerShop("Oficina Alfa", "11222333000181", "11999990001", "Dono Alfa", "alfa@parts.com");
-        String shopBToken = registerShop("Oficina Beta", "44555666000192", "11999990002", "Dono Beta", "beta@parts.com");
+        String shopBToken = registerShop("Oficina Beta", "04252011000110", "11999990002", "Dono Beta", "beta@parts.com");
         String attendantToken = createStaffAndLogin(shopAToken, "Atendente Alfa", "atendente@parts.com", "ATTENDANT");
 
         // 1. Seed defaults is idempotent

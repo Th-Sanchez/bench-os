@@ -82,8 +82,8 @@ class CustomerIntegrationTest {
 
     @Test
     void supportsFastCounterSearchPhoneUniquenessPerTenantAndCrossTenantIsolation() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina A", "12345678000101", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina B", "98765432000102", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina A", "04252011000110", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina B", "45997418000153", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
 
         UUID mariaId = createCustomer(shopA.token(), "Maria Oliveira", "(11) 98888-1111", "12345678901", "Prefers WhatsApp");
         UUID joaoId = createCustomer(shopA.token(), "Joao Santos", "(11) 97777-2222", null, null);
@@ -201,7 +201,7 @@ class CustomerIntegrationTest {
 
     @Test
     void softDeleteHidesCustomerAllowsPhoneReuseAndEnforcesRbac() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Central", "11122233000199", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
+        RegisteredShop shop = registerShop("Oficina Central", "33000167000101", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
 
         createUser(shop.token(), "Ana Atendente", "ana@central.com", "AttPass123!", "ATTENDANT");
         createUser(shop.token(), "Lucas Tecnico", "lucas@central.com", "TechPass123!", "TECHNICIAN");
@@ -271,8 +271,8 @@ class CustomerIntegrationTest {
 
     @Test
     void batchImportsPhoneContactsDeduplicatingExistingAndInBatchPhonesPerTenant() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Agenda A", "22233344000111", "11988880001", "Carlos", "agenda-a@shop.com", "MasterPass1!");
-        RegisteredShop shopB = registerShop("Oficina Agenda B", "33344455000122", "11988880002", "Marcos", "agenda-b@shop.com", "MasterPass1!");
+        RegisteredShop shopA = registerShop("Oficina Agenda A", "60701190000104", "11988880001", "Carlos", "agenda-a@shop.com", "MasterPass1!");
+        RegisteredShop shopB = registerShop("Oficina Agenda B", "11222333000181", "11988880002", "Marcos", "agenda-b@shop.com", "MasterPass1!");
 
         // Pre-existing customer in Shop A
         createCustomer(shopA.token(), "Maria Existente", "(11) 98888-1111", null, null);

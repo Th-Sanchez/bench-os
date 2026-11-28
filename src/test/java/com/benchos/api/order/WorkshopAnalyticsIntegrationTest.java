@@ -80,7 +80,7 @@ class WorkshopAnalyticsIntegrationTest {
     @Test
     void computesActionableWorkshopAnalyticsWithOwnerOnlyAccessAndTenantIsolation() throws Exception {
         String shopAToken = registerShop("Oficina Analytics A", "11222333000181", "11999990001", "Dono A", "a@analytics.com");
-        String shopBToken = registerShop("Oficina Analytics B", "44555666000192", "11999990002", "Dono B", "b@analytics.com");
+        String shopBToken = registerShop("Oficina Analytics B", "60701190000104", "11999990002", "Dono B", "b@analytics.com");
         String techToken = createStaffAndLogin(shopAToken, "Tecnico A", "tech@analytics.com", "TECHNICIAN");
 
         // 1. RBAC: Technician cannot access analytics

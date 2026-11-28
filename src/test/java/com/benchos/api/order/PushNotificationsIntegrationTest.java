@@ -104,8 +104,8 @@ class PushNotificationsIntegrationTest {
 
     @Test
     void registersReassignsAndUnregistersPushTokensWithTenantIsolation() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Push A", "11111111000101", "11999991111", "Dono A", "pusha@shop.com");
-        RegisteredShop shopB = registerShop("Oficina Push B", "22222222000102", "11999992222", "Dono B", "pushb@shop.com");
+        RegisteredShop shopA = registerShop("Oficina Push A", "11222333000181", "11999991111", "Dono A", "pusha@shop.com");
+        RegisteredShop shopB = registerShop("Oficina Push B", "11444777000161", "11999992222", "Dono B", "pushb@shop.com");
 
         // Invalid token format -> 422
         mockMvc.perform(post("/api/v1/users/me/push-tokens")
@@ -166,8 +166,8 @@ class PushNotificationsIntegrationTest {
     @Test
     @SuppressWarnings("unchecked")
     void dispatchesAsyncPushOnPublicQuoteApprovalAndPrunesInvalidTokens() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Bancada", "33333333000103", "11999993333", "Dono Bancada", "bancada@shop.com");
-        RegisteredShop shopB = registerShop("Outra Oficina", "44444444000104", "11999994444", "Dono B", "outra@shop.com");
+        RegisteredShop shopA = registerShop("Oficina Bancada", "04252011000110", "11999993333", "Dono Bancada", "bancada@shop.com");
+        RegisteredShop shopB = registerShop("Outra Oficina", "33000167000101", "11999994444", "Dono B", "outra@shop.com");
 
         String ownerTokenA = "ExponentPushToken[shopA-owner]";
         String staleTokenA = "ExponentPushToken[shopA-stale]";
@@ -216,7 +216,7 @@ class PushNotificationsIntegrationTest {
     @Test
     @SuppressWarnings("unchecked")
     void dailyAlertJobsNotifyOnlyOwnersForDueStoreCreditAndOrderDeadlines() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Alertas", "55555555000105", "11999995555", "Dono Alertas", "alertas@shop.com");
+        RegisteredShop shop = registerShop("Oficina Alertas", "60701190000104", "11999995555", "Dono Alertas", "alertas@shop.com");
         String ownerPushToken = "ExponentPushToken[alerts-owner]";
         String techPushToken = "ExponentPushToken[alerts-tech]";
 

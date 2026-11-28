@@ -294,7 +294,7 @@ class BillingSubscriptionIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", shopName,
-                                "document", "12345678000199",
+                                "document", "11444777000161",
                                 "phone", "11999998888",
                                 "ownerName", "Dono Teste",
                                 "email", email,

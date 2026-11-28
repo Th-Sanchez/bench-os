@@ -87,8 +87,8 @@ class ServiceOrderIntegrationTest {
 
     @Test
     void createsMultiItemOrdersWithIsolatedTenantNumberingBenchQueueAndCrossTenantIsolation() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina A", "12345678000101", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina B", "98765432000102", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina A", "11444777000161", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina B", "04252011000110", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
 
         UUID mariaA = createCustomer(shopA.token(), "Maria Silva", "(11) 98888-1111");
         UUID joaoA = createCustomer(shopA.token(), "Joao Souza", "(11) 97777-2222");
@@ -265,7 +265,7 @@ class ServiceOrderIntegrationTest {
 
     @Test
     void assignsUniqueSequentialOrderNumbersUnderConcurrentOrderCreation() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Concorrente", "55566677000188", "11944443333", "Pedro", "pedro@conc.com", "Secret123!");
+        RegisteredShop shop = registerShop("Oficina Concorrente", "45997418000153", "11944443333", "Pedro", "pedro@conc.com", "Secret123!");
         UUID customerId = createCustomer(shop.token(), "Cliente Teste", "(11) 93333-2222");
 
         int concurrentRequests = 10;

@@ -92,7 +92,7 @@ class RateLimitIntegrationTest {
 
     @Test
     void blocksDistributedLoginBruteForcePerAccountAcrossDifferentIpsAndTrailingSlashes() throws Exception {
-        registerShop("Oficina Shield", "12345678000199", "11988881111", "Ana", "ana@shield.com", "StrongPass1!", "198.51.100.1");
+        registerShop("Oficina Shield", "11222333000181", "11988881111", "Ana", "ana@shield.com", "StrongPass1!", "198.51.100.1");
 
         // Attempt 1 from IP A (mixed case) -> reaches AuthController -> 401
         mockMvc.perform(post("/api/v1/auth/login")
@@ -149,7 +149,7 @@ class RateLimitIntegrationTest {
                 .andExpect(status().isTooManyRequests());
 
         // Another user from another IP can still authenticate cleanly
-        registerShop("Oficina Livre", "98765432000188", "11977772222", "Beto", "beto@livre.com", "BetoPass1!", "198.51.100.2");
+        registerShop("Oficina Livre", "11444777000161", "11977772222", "Beto", "beto@livre.com", "BetoPass1!", "198.51.100.2");
         mockMvc.perform(post("/api/v1/auth/login")
                         .with(remoteIp("203.0.113.99"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -193,15 +193,15 @@ class RateLimitIntegrationTest {
         String clientIp = "198.51.100.20";
 
         // Register allows 2 per IP, blocks 3rd
-        registerShop("Shop 1", "11111111000101", "11911110001", "Owner 1", "o1@shop.com", "Pass1234!", clientIp);
-        registerShop("Shop 2", "22222222000102", "11911110002", "Owner 2", "o2@shop.com", "Pass1234!", clientIp);
+        registerShop("Shop 1", "04252011000110", "11911110001", "Owner 1", "o1@shop.com", "Pass1234!", clientIp);
+        registerShop("Shop 2", "45997418000153", "11911110002", "Owner 2", "o2@shop.com", "Pass1234!", clientIp);
 
         mockMvc.perform(post("/api/v1/auth/register")
                         .with(remoteIp(clientIp))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", "Shop 3",
-                                "document", "33333333000103",
+                                "document", "33000167000101",
                                 "phone", "11911110003",
                                 "ownerName", "Owner 3",
                                 "email", "o3@shop.com",

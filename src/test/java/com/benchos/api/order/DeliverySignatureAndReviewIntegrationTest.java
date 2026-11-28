@@ -134,14 +134,14 @@ class DeliverySignatureAndReviewIntegrationTest {
                                 "whatsappQuoteTemplate", "Template {trackingUrl}",
                                 "googleReviewUrl", googleUrl,
                                 "deliverySignatureEnabled", true,
-                                "pixKey", "12345678000199",
+                                "pixKey", "33000167000101",
                                 "pixReceiverName", "Oficina Digital",
                                 "pixReceiverCity", "Sao Paulo"
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.googleReviewUrl").value(googleUrl))
                 .andExpect(jsonPath("$.deliverySignatureEnabled").value(true))
-                .andExpect(jsonPath("$.pixKey").value("12345678000199"));
+                .andExpect(jsonPath("$.pixKey").value("33000167000101"));
 
         UUID customerId = createCustomer(token);
         JsonNode order = createOrder(token, customerId);
@@ -285,7 +285,7 @@ class DeliverySignatureAndReviewIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", "Oficina Digital",
-                                "document", "12345678000199",
+                                "document", "33000167000101",
                                 "phone", "11999998888",
                                 "ownerName", "Carlos",
                                 "email", "carlos@oficinadigital.com",

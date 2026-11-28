@@ -81,8 +81,8 @@ class ItemPhotoIntegrationTest {
 
     @Test
     void presignsRegistersListsExposesOnPublicViewDeletesAndIsolatesItemPhotosAcrossTenants() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Foto A", "12345678000101", "11999990001", "Carlos", "carlos@fotoa.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina Foto B", "98765432000102", "11999990002", "Marcos", "marcos@fotob.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina Foto A", "11222333000181", "11999990001", "Carlos", "carlos@fotoa.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina Foto B", "11444777000161", "11999990002", "Marcos", "marcos@fotob.com", "Secret123!");
 
         UUID customerA = createCustomer(shopA.token(), "Maria Silva", "(11) 98888-1111");
         JsonNode orderA = createOrder(shopA.token(), customerA);

@@ -5,6 +5,7 @@ import com.benchos.api.billing.BillingProvider;
 import com.benchos.api.billing.PlanCode;
 import com.benchos.api.billing.internal.config.BillingProperties;
 import com.benchos.api.shared.exception.BusinessRuleException;
+import com.benchos.api.shared.validation.BrazilianIdentifiers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -58,13 +59,13 @@ public class AsaasBillingGateway implements BillingGateway {
         }
         requireConfigured();
 
-        String digitsDoc = digitsOnly(profile.document());
+        String normalizedDoc = BrazilianIdentifiers.normalizeDocument(profile.document());
         String digitsPhone = digitsOnly(profile.phone());
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", profile.shopName());
-        if (!digitsDoc.isEmpty()) {
-            body.put("cpfCnpj", digitsDoc);
+        if (!normalizedDoc.isEmpty()) {
+            body.put("cpfCnpj", normalizedDoc);
         }
         if (profile.ownerEmail() != null && !profile.ownerEmail().isBlank()) {
             body.put("email", profile.ownerEmail());

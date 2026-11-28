@@ -78,7 +78,7 @@ class TechnicianCommissionIntegrationTest {
     @Test
     void managesOptionalTechnicianAssignmentImmutableCommissionSnapshotAndMonthlyClosing() throws Exception {
         String ownerToken = registerShop("Oficina Comissao A", "11222333000181", "11999990001", "Dono A", "a@comm.com");
-        String shopBToken = registerShop("Oficina Comissao B", "44555666000192", "11999990002", "Dono B", "b@comm.com");
+        String shopBToken = registerShop("Oficina Comissao B", "33000167000101", "11999990002", "Dono B", "b@comm.com");
 
         // 1. Default settings: OFF by default for solo shops
         mockMvc.perform(get("/api/v1/tenant/settings")

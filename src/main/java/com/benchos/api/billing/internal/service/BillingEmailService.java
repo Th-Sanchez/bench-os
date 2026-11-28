@@ -46,7 +46,7 @@ public class BillingEmailService {
                 <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
                   <h2 style="margin-bottom:8px;">Olá, %s!</h2>
                   <p>O período de teste grátis da oficina <strong>%s</strong> no BenchOS %s.</p>
-                  <p>Para continuar abrindo OS, enviando orçamentos no WhatsApp e controlando seu caixa sem interrupção, escolha o plano <strong>Solo (R$ 49/mês)</strong> ou <strong>Equipe (R$ 99/mês)</strong> no Painel Web.</p>
+                  <p>Para continuar abrindo OS, enviando orçamentos no WhatsApp e controlando seu caixa sem interrupção, escolha o plano <strong>Solo (R$ 39/mês)</strong> ou <strong>Equipe (R$ 59/mês)</strong> no Painel Web.</p>
                   <p style="margin:24px 0;">
                     <a href="%s" style="background:#2563eb;color:#ffffff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600;display:inline-block;">Escolher meu plano</a>
                   </p>
@@ -60,7 +60,7 @@ public class BillingEmailService {
         );
         String text = "Olá, " + profile.getOwnerName() + "!\n\n"
                 + "O período de teste grátis da oficina " + profile.getShopName() + " no BenchOS " + daysText + ".\n"
-                + "Escolha o plano Solo (R$ 49/mês) ou Equipe (R$ 99/mês) no Painel Web:\n"
+                + "Escolha o plano Solo (R$ 39/mês) ou Equipe (R$ 59/mês) no Painel Web:\n"
                 + billingUrl + "\n\n"
                 + "Seus dados nunca são apagados caso o teste expire.";
 
@@ -75,7 +75,7 @@ public class BillingEmailService {
         }
         var profile = profileOpt.get();
         String billingUrl = billingProperties.getWebAppUrl() + "/settings?tab=billing";
-        String planLabel = planCode == PlanCode.TEAM ? "Equipe (R$ 99/mês)" : "Solo (R$ 49/mês)";
+        String planLabel = planCode == PlanCode.TEAM ? "Equipe (R$ 59/mês)" : "Solo (R$ 39/mês)";
 
         String subject = "BenchOS · Assinatura " + planLabel + " confirmada!";
         String html = """

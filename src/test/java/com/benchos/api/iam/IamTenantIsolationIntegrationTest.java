@@ -74,8 +74,8 @@ class IamTenantIsolationIntegrationTest {
 
     @Test
     void enforcesStrictTenantIsolationBetweenShopAAndShopB() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina do Pai", "12345678000101", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina do Primo", "98765432000102", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina do Pai", "60701190000104", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina do Primo", "11222333000181", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
 
         UUID techAId = createUser(shopA.token(), "Joao Tecnico", "joao@shopa.com", "TechPass123!", "TECHNICIAN");
         UUID attendantBId = createUser(shopB.token(), "Ana Balcao", "ana@shopb.com", "AttPass123!", "ATTENDANT");
@@ -153,14 +153,14 @@ class IamTenantIsolationIntegrationTest {
 
     @Test
     void enforcesAuthRbacAndAccountLifecycleRules() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Central", "11122233000199", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
+        RegisteredShop shopA = registerShop("Oficina Central", "11444777000161", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
 
         // Duplicate global email returns 409 Conflict
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", "Outra Oficina",
-                                "document", "99988877000111",
+                                "document", "04252011000110",
                                 "phone", "11977776666",
                                 "ownerName", "Outro",
                                 "email", "PAULO@CENTRAL.COM",
@@ -233,6 +233,23 @@ class IamTenantIsolationIntegrationTest {
                                 "password", "TechPass123!"
                         ))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsInvalidCpfCnpjAndInvalidBrazilianPhoneOnRegister() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "shopName", "Oficina Invalida",
+                                "document", "12345678901",
+                                "phone", "0012345678",
+                                "ownerName", "Teste",
+                                "email", "invalida@shop.com",
+                                "password", "Secret123!"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.document").exists())
+                .andExpect(jsonPath("$.errors.phone").exists());
     }
 
     private RegisteredShop registerShop(

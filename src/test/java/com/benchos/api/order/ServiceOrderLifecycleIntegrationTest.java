@@ -107,8 +107,8 @@ class ServiceOrderLifecycleIntegrationTest {
 
     @Test
     void executesFullMultiItemOrderLifecycleSplitPaymentWhatsappLinkAndPublicTracking() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina do Pai", "12345678000101", "11999990001", "Carlos", "carlos@pai.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina do Primo", "98765432000102", "11999990002", "Marcos", "marcos@primo.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina do Pai", "33000167000101", "11999990001", "Carlos", "carlos@pai.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina do Primo", "60701190000104", "11999990002", "Marcos", "marcos@primo.com", "Secret123!");
 
         // Customize Shop A settings (estimated days = 5, custom WhatsApp template with {tag})
         mockMvc.perform(put("/api/v1/tenant/settings")
@@ -302,7 +302,7 @@ class ServiceOrderLifecycleIntegrationTest {
 
     @Test
     void enforcesAbandonmentDiscardPolicyAndCancellationRules() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Central", "11122233000199", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
+        RegisteredShop shop = registerShop("Oficina Central", "11222333000181", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
         UUID customerId = createCustomer(shop.token(), "Joao Lima", "(11) 97777-8888");
 
         JsonNode order = createOrder(shop.token(), customerId, null, List.of(
@@ -371,7 +371,7 @@ class ServiceOrderLifecycleIntegrationTest {
     @Test
     void allowsPublicWebTrackingPageAndCustomerQuoteApprovalOrRejectionWithoutAuth() throws Exception {
         RegisteredShop shop = registerShop(
-                "Oficina Publica", "44555666000177", "11988887777",
+                "Oficina Publica", "11444777000161", "11988887777",
                 "Owner Public", "owner.public.approve@benchos.com", "StrongPass123!"
         );
         UUID customerId = createCustomer(shop.token(), "Joao Cliente", "11977776666");
@@ -421,7 +421,7 @@ class ServiceOrderLifecycleIntegrationTest {
     @Test
     void blocksAttendantFromTechnicalQuoteAndStatusTransitionsWhileAllowingCounterFlow() throws Exception {
         RegisteredShop shop = registerShop(
-                "Oficina RBAC", "55666777000188", "11966665555",
+                "Oficina RBAC", "11222333000181", "11966665555",
                 "Owner Rbac", "owner.rbac.order@benchos.com", "StrongPass123!"
         );
 
@@ -475,7 +475,7 @@ class ServiceOrderLifecycleIntegrationTest {
     @Test
     void generatesConsolidatedOrderWhatsappMessagesByStageAndManagesCustomApplianceTypes() throws Exception {
         RegisteredShop shop = registerShop(
-                "Oficina Consolidada", "66777888000199", "11944443333",
+                "Oficina Consolidada", "11444777000161", "11944443333",
                 "Owner Consolidado", "owner.consolidated@benchos.com", "StrongPass123!"
         );
 
@@ -571,8 +571,8 @@ class ServiceOrderLifecycleIntegrationTest {
 
     @Test
     void opensLinkedWarrantyReturnOrderWithoutFinancialDistortionAndEnforcesTenantIsolation() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Garantia A", "77888999000111", "11911112222", "Dono A", "garantia-a@shop.com", "StrongPass123!");
-        RegisteredShop shopB = registerShop("Oficina Garantia B", "88999000000122", "11922223333", "Dono B", "garantia-b@shop.com", "StrongPass123!");
+        RegisteredShop shopA = registerShop("Oficina Garantia A", "04252011000110", "11911112222", "Dono A", "garantia-a@shop.com", "StrongPass123!");
+        RegisteredShop shopB = registerShop("Oficina Garantia B", "45997418000153", "11922223333", "Dono B", "garantia-b@shop.com", "StrongPass123!");
 
         UUID customerId = createCustomer(shopA.token(), "Fernanda Costa", "11988885555");
         JsonNode originalOrder = createOrder(shopA.token(), customerId, null, List.of(

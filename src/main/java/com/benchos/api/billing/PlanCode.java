@@ -8,8 +8,8 @@ import java.util.Set;
  */
 public enum PlanCode {
     TRIAL(5, 0, EnumSet.allOf(PlanFeature.class)),
-    SOLO(1, 4900, EnumSet.noneOf(PlanFeature.class)),
-    TEAM(5, 9900, EnumSet.allOf(PlanFeature.class)),
+    SOLO(1, 3900, EnumSet.noneOf(PlanFeature.class)),
+    TEAM(5, 5900, EnumSet.allOf(PlanFeature.class)),
     CUSTOM(25, 0, EnumSet.allOf(PlanFeature.class));
 
     private final int defaultMaxActiveUsers;
