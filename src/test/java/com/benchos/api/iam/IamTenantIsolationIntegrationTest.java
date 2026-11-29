@@ -74,8 +74,8 @@ class IamTenantIsolationIntegrationTest {
 
     @Test
     void enforcesStrictTenantIsolationBetweenShopAAndShopB() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina do Pai", "12345678000101", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina do Primo", "98765432000102", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina do Pai", "60701190000104", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina do Primo", "11222333000181", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
 
         UUID techAId = createUser(shopA.token(), "Joao Tecnico", "joao@shopa.com", "TechPass123!", "TECHNICIAN");
         UUID attendantBId = createUser(shopB.token(), "Ana Balcao", "ana@shopb.com", "AttPass123!", "ATTENDANT");
@@ -122,17 +122,34 @@ class IamTenantIsolationIntegrationTest {
                                 "defaultLaborCost", new BigDecimal("85.50"),
                                 "defaultEstimatedDays", 5,
                                 "abandonmentDays", 180,
-                                "whatsappQuoteTemplate", "Custom Shop A template"
+                                "whatsappQuoteTemplate", "Custom Shop A template",
+                                "workingDays", List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY")
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultLaborCost").value(85.50))
-                .andExpect(jsonPath("$.defaultEstimatedDays").value(5));
+                .andExpect(jsonPath("$.defaultEstimatedDays").value(5))
+                .andExpect(jsonPath("$.workingDays.length()").value(6));
+
+        // Rejects empty workingDays list with 422
+        mockMvc.perform(put("/api/v1/tenant/settings")
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "defaultLaborCost", new BigDecimal("85.50"),
+                                "defaultEstimatedDays", 5,
+                                "abandonmentDays", 180,
+                                "whatsappQuoteTemplate", "Custom Shop A template",
+                                "workingDays", List.of()
+                        ))))
+                .andExpect(status().is(422));
 
         TenantSettingsSnapshot shopASnapshot = tenantSettingsQuery.getSettings(shopA.tenantId());
         TenantSettingsSnapshot shopBSnapshot = tenantSettingsQuery.getSettings(shopB.tenantId());
         assertThat(shopASnapshot.defaultLaborCost()).isEqualByComparingTo("85.50");
+        assertThat(shopASnapshot.workingDays()).hasSize(6);
         assertThat(shopBSnapshot.defaultLaborCost()).isEqualByComparingTo("0.00");
         assertThat(shopBSnapshot.defaultEstimatedDays()).isEqualTo(3);
+        assertThat(shopBSnapshot.workingDays()).containsExactlyElementsOf(WorkingDaysCalculator.DEFAULT_WORKING_DAYS);
         assertThat(shopBSnapshot.abandonmentDays()).isEqualTo(180);
 
         // Hibernate @Filter isolates plain findAll() queries automatically inside @Transactional
@@ -153,14 +170,14 @@ class IamTenantIsolationIntegrationTest {
 
     @Test
     void enforcesAuthRbacAndAccountLifecycleRules() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Central", "11122233000199", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
+        RegisteredShop shopA = registerShop("Oficina Central", "11444777000161", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
 
         // Duplicate global email returns 409 Conflict
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", "Outra Oficina",
-                                "document", "99988877000111",
+                                "document", "04252011000110",
                                 "phone", "11977776666",
                                 "ownerName", "Outro",
                                 "email", "PAULO@CENTRAL.COM",
@@ -233,6 +250,23 @@ class IamTenantIsolationIntegrationTest {
                                 "password", "TechPass123!"
                         ))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsInvalidCpfCnpjAndInvalidBrazilianPhoneOnRegister() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "shopName", "Oficina Invalida",
+                                "document", "12345678901",
+                                "phone", "0012345678",
+                                "ownerName", "Teste",
+                                "email", "invalida@shop.com",
+                                "password", "Secret123!"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.document").exists())
+                .andExpect(jsonPath("$.errors.phone").exists());
     }
 
     private RegisteredShop registerShop(

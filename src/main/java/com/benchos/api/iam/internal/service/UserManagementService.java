@@ -1,5 +1,6 @@
 package com.benchos.api.iam.internal.service;
 
+import com.benchos.api.billing.SubscriptionAccessQuery;
 import com.benchos.api.iam.Role;
 import com.benchos.api.iam.UserDirectoryQuery;
 import com.benchos.api.iam.UserSnapshot;
@@ -35,15 +36,18 @@ public class UserManagementService implements UserDirectoryQuery {
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SubscriptionAccessQuery subscriptionAccessQuery;
 
     public UserManagementService(
             UserRepository userRepository,
             PasswordResetTokenRepository passwordResetTokenRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            SubscriptionAccessQuery subscriptionAccessQuery
     ) {
         this.userRepository = userRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.passwordEncoder = passwordEncoder;
+        this.subscriptionAccessQuery = subscriptionAccessQuery;
     }
 
     @Transactional(readOnly = true)
@@ -75,6 +79,9 @@ public class UserManagementService implements UserDirectoryQuery {
     @Transactional
     public UserResponse createUser(CreateUserRequest request) {
         UUID tenantId = TenantContext.requireCurrentTenant();
+        long activeUsers = userRepository.countByTenantIdAndActiveTrue(tenantId);
+        subscriptionAccessQuery.assertCanActivateAdditionalUser(tenantId, activeUsers);
+
         String normalizedEmail = User.normalizeEmail(request.email());
 
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
@@ -162,6 +169,10 @@ public class UserManagementService implements UserDirectoryQuery {
 
         User user = userRepository.findByIdAndTenantId(userId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (active && !user.isActive()) {
+            long activeUsers = userRepository.countByTenantIdAndActiveTrue(tenantId);
+            subscriptionAccessQuery.assertCanActivateAdditionalUser(tenantId, activeUsers);
+        }
         user.setActive(active);
         return UserResponse.from(userRepository.save(user));
     }

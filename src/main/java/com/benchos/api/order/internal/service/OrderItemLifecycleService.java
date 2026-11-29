@@ -25,6 +25,7 @@ import com.benchos.api.order.internal.web.dto.QuoteOptionRequest;
 import com.benchos.api.order.internal.web.dto.QuoteOptionResponse;
 import com.benchos.api.order.internal.web.dto.ServiceOrderItemResponse;
 import com.benchos.api.order.internal.web.dto.TransitionItemStatusRequest;
+import com.benchos.api.order.internal.web.dto.UpdateEstimatedCompletionDateRequest;
 import com.benchos.api.order.internal.web.dto.UpdateItemQuoteRequest;
 import com.benchos.api.order.internal.web.dto.WhatsappLinkResponse;
 import com.benchos.api.shared.exception.BusinessRuleException;
@@ -41,7 +42,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -73,6 +73,7 @@ public class OrderItemLifecycleService {
     private final ServiceOrderRepository serviceOrderRepository;
     private final ServiceOrderItemRepository serviceOrderItemRepository;
     private final QuoteOptionRepository quoteOptionRepository;
+    private final EstimatedCompletionDateResolver estimatedCompletionDateResolver;
     private final TenantSettingsQuery tenantSettingsQuery;
     private final CustomerQuery customerQuery;
     private final UserDirectoryQuery userDirectoryQuery;
@@ -83,6 +84,7 @@ public class OrderItemLifecycleService {
             ServiceOrderRepository serviceOrderRepository,
             ServiceOrderItemRepository serviceOrderItemRepository,
             QuoteOptionRepository quoteOptionRepository,
+            EstimatedCompletionDateResolver estimatedCompletionDateResolver,
             TenantSettingsQuery tenantSettingsQuery,
             CustomerQuery customerQuery,
             UserDirectoryQuery userDirectoryQuery,
@@ -92,6 +94,7 @@ public class OrderItemLifecycleService {
         this.serviceOrderRepository = serviceOrderRepository;
         this.serviceOrderItemRepository = serviceOrderItemRepository;
         this.quoteOptionRepository = quoteOptionRepository;
+        this.estimatedCompletionDateResolver = estimatedCompletionDateResolver;
         this.tenantSettingsQuery = tenantSettingsQuery;
         this.customerQuery = customerQuery;
         this.userDirectoryQuery = userDirectoryQuery;
@@ -188,7 +191,11 @@ public class OrderItemLifecycleService {
             LocalDate estimatedDate = null;
             if (request.status() == ItemStatus.APPROVED) {
                 TenantSettingsSnapshot settings = tenantSettingsQuery.getSettings(tenantId);
-                estimatedDate = LocalDate.now(ZoneOffset.UTC).plusDays(settings.defaultEstimatedDays());
+                estimatedDate = estimatedCompletionDateResolver.resolveForApproval(
+                        settings,
+                        tenantId,
+                        item.getId()
+                );
 
                 List<QuoteOption> options = quoteOptionRepository
                         .findAllByTenantIdAndServiceOrderItemIdOrderByOptionIndexAsc(tenantId, item.getId());
@@ -251,6 +258,25 @@ public class OrderItemLifecycleService {
         if (Boolean.TRUE.equals(request.clearCommissionOverride())) {
             item.clearCommissionOverride(now);
         }
+
+        ServiceOrderItem saved = serviceOrderItemRepository.saveAndFlush(item);
+        return toItemResponse(saved, tenantId);
+    }
+
+    @Transactional
+    public ServiceOrderItemResponse updateEstimatedCompletionDate(
+            UUID orderId,
+            UUID itemId,
+            UpdateEstimatedCompletionDateRequest request
+    ) {
+        UUID tenantId = TenantContext.requireCurrentTenant();
+        ServiceOrderItem item = findItemForUpdateOrThrow(orderId, itemId, tenantId);
+        Instant now = Instant.now();
+
+        item.updateEstimatedCompletionDate(
+                request != null ? request.estimatedCompletionDate() : null,
+                now
+        );
 
         ServiceOrderItem saved = serviceOrderItemRepository.saveAndFlush(item);
         return toItemResponse(saved, tenantId);

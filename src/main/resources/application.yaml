@@ -133,3 +133,20 @@ benchos:
     dsn: ${SENTRY_DSN:}
     environment: ${SENTRY_ENVIRONMENT:local}
     release: ${SENTRY_RELEASE:benchos-api@1.0.0}
+  geocoding:
+    enabled: ${GEOCODING_ENABLED:true}
+  billing:
+    trial-days: ${BILLING_TRIAL_DAYS:14}
+    grace-period-days: ${BILLING_GRACE_PERIOD_DAYS:5}
+    enforcement-enabled: ${BILLING_ENFORCEMENT_ENABLED:true}
+    expiration-cron: ${BILLING_EXPIRATION_CRON:0 15 3 * * *}
+    expiration-zone: ${BILLING_EXPIRATION_ZONE:America/Sao_Paulo}
+    trial-reminder-cron: ${BILLING_TRIAL_REMINDER_CRON:0 0 9 * * *}
+    trial-reminder-days-before: ${BILLING_TRIAL_REMINDER_DAYS_BEFORE:3}
+    web-app-url: ${WEB_APP_URL:https://app.benchos.app.br}
+    asaas:
+      base-url: ${ASAAS_API_URL:https://api-sandbox.asaas.com/v3}
+      api-key: ${ASAAS_API_KEY:}
+      webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
+      connect-timeout-ms: ${ASAAS_CONNECT_TIMEOUT_MS:5000}
+      read-timeout-ms: ${ASAAS_READ_TIMEOUT_MS:10000}

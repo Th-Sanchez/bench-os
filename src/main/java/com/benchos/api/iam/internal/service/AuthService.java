@@ -1,5 +1,6 @@
 package com.benchos.api.iam.internal.service;
 
+import com.benchos.api.billing.SubscriptionAccessQuery;
 import com.benchos.api.iam.Role;
 import com.benchos.api.iam.internal.entity.Tenant;
 import com.benchos.api.iam.internal.entity.TenantSettings;
@@ -14,6 +15,7 @@ import com.benchos.api.iam.internal.web.dto.TenantResponse;
 import com.benchos.api.iam.internal.web.dto.UserResponse;
 import com.benchos.api.shared.exception.ConflictException;
 import com.benchos.api.shared.security.JwtTokenService;
+import com.benchos.api.shared.validation.BrazilianIdentifiers;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -27,19 +29,22 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final SubscriptionAccessQuery subscriptionAccessQuery;
 
     public AuthService(
             TenantRepository tenantRepository,
             TenantSettingsRepository tenantSettingsRepository,
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtTokenService jwtTokenService
+            JwtTokenService jwtTokenService,
+            SubscriptionAccessQuery subscriptionAccessQuery
     ) {
         this.tenantRepository = tenantRepository;
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.subscriptionAccessQuery = subscriptionAccessQuery;
     }
 
     @Transactional
@@ -49,8 +54,11 @@ public class AuthService {
             throw new ConflictException("Email is already registered");
         }
 
-        Tenant tenant = tenantRepository.save(new Tenant(request.shopName(), request.document(), request.phone()));
+        String normalizedDocument = BrazilianIdentifiers.normalizeDocument(request.document());
+        String normalizedPhone = BrazilianIdentifiers.normalizeBrazilianPhone(request.phone());
+        Tenant tenant = tenantRepository.save(new Tenant(request.shopName(), normalizedDocument, normalizedPhone));
         tenantSettingsRepository.save(TenantSettings.defaultsFor(tenant.getId()));
+        subscriptionAccessQuery.provisionTrialForTenant(tenant.getId());
 
         String passwordHash = passwordEncoder.encode(request.password());
         User owner = userRepository.save(

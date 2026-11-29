@@ -1,5 +1,7 @@
 package com.benchos.api.iam.internal.service;
 
+import com.benchos.api.billing.PlanFeature;
+import com.benchos.api.billing.SubscriptionAccessQuery;
 import com.benchos.api.iam.TenantSettingsQuery;
 import com.benchos.api.iam.TenantSettingsSnapshot;
 import com.benchos.api.iam.internal.entity.Tenant;
@@ -23,13 +25,16 @@ public class TenantSettingsService implements TenantSettingsQuery {
 
     private final TenantRepository tenantRepository;
     private final TenantSettingsRepository tenantSettingsRepository;
+    private final SubscriptionAccessQuery subscriptionAccessQuery;
 
     public TenantSettingsService(
             TenantRepository tenantRepository,
-            TenantSettingsRepository tenantSettingsRepository
+            TenantSettingsRepository tenantSettingsRepository,
+            SubscriptionAccessQuery subscriptionAccessQuery
     ) {
         this.tenantRepository = tenantRepository;
         this.tenantSettingsRepository = tenantSettingsRepository;
+        this.subscriptionAccessQuery = subscriptionAccessQuery;
     }
 
     @Override
@@ -40,6 +45,8 @@ public class TenantSettingsService implements TenantSettingsQuery {
                 settings.getTenantId(),
                 settings.getDefaultLaborCost(),
                 settings.getDefaultEstimatedDays(),
+                settings.getWorkingDaysList(),
+                settings.getDailyRepairCapacity(),
                 settings.getAbandonmentDays(),
                 settings.getWhatsappIntakeTemplate(),
                 settings.getWhatsappQuoteTemplate(),
@@ -100,10 +107,15 @@ public class TenantSettingsService implements TenantSettingsQuery {
                 request.pixReceiverName(),
                 request.pixReceiverCity()
         );
+        if (Boolean.TRUE.equals(request.technicianAssignmentEnabled())) {
+            subscriptionAccessQuery.assertFeatureEnabled(tenantId, PlanFeature.TECHNICIAN_COMMISSIONS);
+        }
         settings.updateTechnicianCommissionSettings(
                 request.technicianAssignmentEnabled(),
                 request.commissionBasis()
         );
+        settings.updateWorkingDays(request.workingDays());
+        settings.updateDailyRepairCapacity(request.dailyRepairCapacity(), request.clearDailyRepairCapacity());
         return TenantSettingsResponse.from(tenantSettingsRepository.save(settings));
     }
 
@@ -142,6 +154,7 @@ public class TenantSettingsService implements TenantSettingsQuery {
     @Transactional
     public TenantSettingsResponse updateShopBranding(UpdateShopBrandingRequest request) {
         UUID tenantId = TenantContext.requireCurrentTenant();
+        subscriptionAccessQuery.assertFeatureEnabled(tenantId, PlanFeature.SHOP_BRANDING);
         TenantSettings settings = findOrThrow(tenantId);
         settings.updateBranding(
                 request.shopLogoDataUrl(),

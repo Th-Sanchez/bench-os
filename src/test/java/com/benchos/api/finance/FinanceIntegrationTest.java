@@ -88,8 +88,8 @@ class FinanceIntegrationTest {
 
     @Test
     void recordsAutomaticRepairIncomeFromSplitPaymentTracksStoreCreditAndComputesOwnerOnlySummary() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina A", "12345678000101", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina B", "98765432000102", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina A", "11444777000161", "11999990001", "Carlos", "carlos@shopa.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina B", "04252011000110", "11999990002", "Marcos", "marcos@shopb.com", "Secret123!");
 
         // Create attendant and technician in Shop A to test strict OWNER RBAC
         createUser(shopA.token(), "Ana Balcao", "ana@shopa.com", "AttPass123!", "ATTENDANT");
@@ -365,8 +365,8 @@ class FinanceIntegrationTest {
 
     @Test
     void dailyCashClosingConsolidatesPaidMovementsByPaymentMethodAndTimezone() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Caixa A", "33444555000111", "11988881111", "Carlos", "caixa-a@shop.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina Caixa B", "44555666000122", "11988882222", "Marcos", "caixa-b@shop.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina Caixa A", "45997418000153", "11988881111", "Carlos", "caixa-a@shop.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina Caixa B", "33000167000101", "11988882222", "Marcos", "caixa-b@shop.com", "Secret123!");
 
         createUser(shopA.token(), "Tecnico Caixa", "tech-caixa@shop.com", "TechPass123!", "TECHNICIAN");
         String techToken = login("tech-caixa@shop.com", "TechPass123!");

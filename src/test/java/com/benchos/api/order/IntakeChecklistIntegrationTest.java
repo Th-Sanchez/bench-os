@@ -146,7 +146,7 @@ class IntakeChecklistIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", "Oficina Checklist",
-                                "document", "55667788000199",
+                                "document", "60701190000104",
                                 "phone", "11999990000",
                                 "ownerName", "Roberto",
                                 "email", "roberto@checklist.com",

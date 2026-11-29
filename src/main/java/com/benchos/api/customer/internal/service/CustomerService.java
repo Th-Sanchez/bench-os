@@ -7,19 +7,28 @@ import com.benchos.api.customer.internal.repository.CustomerRepository;
 import com.benchos.api.customer.internal.web.dto.BatchImportCustomersRequest;
 import com.benchos.api.customer.internal.web.dto.BatchImportCustomersResponse;
 import com.benchos.api.customer.internal.web.dto.CreateCustomerRequest;
+import com.benchos.api.customer.internal.web.dto.CustomerOriginsResponse;
 import com.benchos.api.customer.internal.web.dto.CustomerResponse;
+import com.benchos.api.customer.internal.web.dto.GeocodeMissingResultResponse;
 import com.benchos.api.customer.internal.web.dto.UpdateCustomerRequest;
+import com.benchos.api.iam.TenantSettingsQuery;
+import com.benchos.api.iam.TenantSettingsSnapshot;
 import com.benchos.api.shared.exception.BusinessRuleException;
 import com.benchos.api.shared.exception.ConflictException;
 import com.benchos.api.shared.exception.ResourceNotFoundException;
 import com.benchos.api.shared.tenant.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -30,10 +39,20 @@ import java.util.stream.Collectors;
 @Service
 public class CustomerService implements CustomerQuery {
 
-    private final CustomerRepository customerRepository;
+    private static final int MAX_BACKFILL_GEOCODE_BATCH = 15;
 
-    public CustomerService(CustomerRepository customerRepository) {
+    private final CustomerRepository customerRepository;
+    private final CustomerGeocodingService geocodingService;
+    private final TenantSettingsQuery tenantSettingsQuery;
+
+    public CustomerService(
+            CustomerRepository customerRepository,
+            CustomerGeocodingService geocodingService,
+            TenantSettingsQuery tenantSettingsQuery
+    ) {
         this.customerRepository = customerRepository;
+        this.geocodingService = geocodingService;
+        this.tenantSettingsQuery = tenantSettingsQuery;
     }
 
     @Override
@@ -74,8 +93,23 @@ public class CustomerService implements CustomerQuery {
         }
 
         Customer customer = customerRepository.save(
-                new Customer(tenantId, request.name(), normalizedPhone, request.document(), request.notes())
+                new Customer(
+                        tenantId,
+                        request.name(),
+                        normalizedPhone,
+                        request.document(),
+                        request.notes(),
+                        request.zipCode(),
+                        request.street(),
+                        request.streetNumber(),
+                        request.neighborhood(),
+                        request.city(),
+                        request.state(),
+                        request.latitude(),
+                        request.longitude()
+                )
         );
+        scheduleGeocodingAfterCommitIfNeeded(tenantId, customer);
         return CustomerResponse.from(customer);
     }
 
@@ -164,8 +198,227 @@ public class CustomerService implements CustomerQuery {
             throw new ConflictException("A customer with this phone number already exists");
         }
 
-        customer.update(request.name(), normalizedPhone, request.document(), request.notes());
-        return CustomerResponse.from(customerRepository.save(customer));
+        customer.update(
+                request.name(),
+                normalizedPhone,
+                request.document(),
+                request.notes(),
+                request.zipCode(),
+                request.street(),
+                request.streetNumber(),
+                request.neighborhood(),
+                request.city(),
+                request.state(),
+                request.latitude(),
+                request.longitude()
+        );
+        Customer saved = customerRepository.save(customer);
+        scheduleGeocodingAfterCommitIfNeeded(tenantId, saved);
+        return CustomerResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerOriginsResponse getCustomerOrigins() {
+        UUID tenantId = TenantContext.requireCurrentTenant();
+        List<Customer> all = customerRepository.findAllByTenantIdAndDeletedAtIsNullOrderByNameAscCreatedAtDesc(tenantId);
+
+        int totalCustomers = all.size();
+        int customersWithAddress = 0;
+        int mappedCustomers = 0;
+        int unmappedWithAddress = 0;
+
+        record NeighborhoodAcc(
+                String displayNeighborhood,
+                String displayCity,
+                String displayState,
+                int[] count,
+                double[] latSum,
+                double[] lngSum,
+                int[] coordCount
+        ) {
+        }
+
+        record CityAcc(
+                String displayCity,
+                String displayState,
+                int[] count
+        ) {
+        }
+
+        Map<String, NeighborhoodAcc> neighborhoodMap = new LinkedHashMap<>();
+        Map<String, CityAcc> cityMap = new LinkedHashMap<>();
+        List<CustomerOriginsResponse.CustomerGeoPoint> points = new ArrayList<>();
+
+        for (Customer c : all) {
+            boolean hasAddr = c.hasGeocodeableAddress();
+            boolean hasCoords = c.hasCoordinates();
+            if (hasAddr) {
+                customersWithAddress++;
+                if (!hasCoords) {
+                    unmappedWithAddress++;
+                }
+            }
+            if (hasCoords) {
+                mappedCustomers++;
+                points.add(new CustomerOriginsResponse.CustomerGeoPoint(
+                        c.getId(),
+                        c.getName(),
+                        c.getPhone(),
+                        c.getNeighborhood(),
+                        c.getCity(),
+                        c.getState(),
+                        c.getFormattedAddress(),
+                        c.getLatitude(),
+                        c.getLongitude()
+                ));
+            }
+
+            if (c.getNeighborhood() != null) {
+                String nKey = normalizeGroupKey(c.getNeighborhood()) + "|"
+                        + normalizeGroupKey(c.getCity()) + "|"
+                        + normalizeGroupKey(c.getState());
+                NeighborhoodAcc acc = neighborhoodMap.computeIfAbsent(nKey, k -> new NeighborhoodAcc(
+                        c.getNeighborhood(),
+                        c.getCity(),
+                        c.getState(),
+                        new int[]{0},
+                        new double[]{0.0},
+                        new double[]{0.0},
+                        new int[]{0}
+                ));
+                acc.count()[0]++;
+                if (hasCoords) {
+                    acc.latSum()[0] += c.getLatitude();
+                    acc.lngSum()[0] += c.getLongitude();
+                    acc.coordCount()[0]++;
+                }
+            }
+
+            if (c.getCity() != null) {
+                String cKey = normalizeGroupKey(c.getCity()) + "|" + normalizeGroupKey(c.getState());
+                CityAcc cAcc = cityMap.computeIfAbsent(cKey, k -> new CityAcc(
+                        c.getCity(),
+                        c.getState(),
+                        new int[]{0}
+                ));
+                cAcc.count()[0]++;
+            }
+        }
+
+        int shareDenominator = customersWithAddress > 0 ? customersWithAddress : totalCustomers;
+
+        List<CustomerOriginsResponse.NeighborhoodSummary> neighborhoods = neighborhoodMap.values().stream()
+                .map(acc -> new CustomerOriginsResponse.NeighborhoodSummary(
+                        acc.displayNeighborhood(),
+                        acc.displayCity(),
+                        acc.displayState(),
+                        acc.count()[0],
+                        shareDenominator > 0
+                                ? Math.round((acc.count()[0] * 1000.0) / shareDenominator) / 10.0
+                                : 0.0,
+                        acc.coordCount()[0] > 0 ? acc.latSum()[0] / acc.coordCount()[0] : null,
+                        acc.coordCount()[0] > 0 ? acc.lngSum()[0] / acc.coordCount()[0] : null
+                ))
+                .sorted(Comparator.comparingInt(CustomerOriginsResponse.NeighborhoodSummary::customerCount).reversed()
+                        .thenComparing(CustomerOriginsResponse.NeighborhoodSummary::neighborhood, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<CustomerOriginsResponse.CitySummary> cities = cityMap.values().stream()
+                .map(acc -> new CustomerOriginsResponse.CitySummary(
+                        acc.displayCity(),
+                        acc.displayState(),
+                        acc.count()[0],
+                        shareDenominator > 0
+                                ? Math.round((acc.count()[0] * 1000.0) / shareDenominator) / 10.0
+                                : 0.0
+                ))
+                .sorted(Comparator.comparingInt(CustomerOriginsResponse.CitySummary::customerCount).reversed()
+                        .thenComparing(CustomerOriginsResponse.CitySummary::city, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        CustomerOriginsResponse.WorkshopLocation workshop = resolveWorkshopLocation(tenantId);
+
+        return new CustomerOriginsResponse(
+                totalCustomers,
+                customersWithAddress,
+                mappedCustomers,
+                unmappedWithAddress,
+                workshop,
+                neighborhoods,
+                cities,
+                points
+        );
+    }
+
+    private CustomerOriginsResponse.WorkshopLocation resolveWorkshopLocation(UUID tenantId) {
+        try {
+            TenantSettingsSnapshot settings = tenantSettingsQuery.getSettings(tenantId);
+            String shopName = tenantSettingsQuery.getShopName(tenantId);
+            String shopAddress = settings.shopAddress();
+            Double lat = null;
+            Double lng = null;
+            if (shopAddress != null && !shopAddress.isBlank()) {
+                Optional<double[]> coords = geocodingService.geocodeFreeformAddress(
+                        shopAddress,
+                        settings.pixReceiverCity()
+                );
+                if (coords.isPresent()) {
+                    lat = coords.get()[0];
+                    lng = coords.get()[1];
+                }
+            }
+            return new CustomerOriginsResponse.WorkshopLocation(shopName, shopAddress, lat, lng);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    public GeocodeMissingResultResponse geocodeMissingCustomers() {
+        UUID tenantId = TenantContext.requireCurrentTenant();
+        geocodingService.clearMissCache();
+        List<Customer> unmapped = customerRepository
+                .findAllByTenantIdAndDeletedAtIsNullOrderByNameAscCreatedAtDesc(tenantId)
+                .stream()
+                .filter(c -> !c.hasCoordinates() && c.hasGeocodeableAddress())
+                .toList();
+
+        int processed = 0;
+        int geocoded = 0;
+        for (Customer c : unmapped) {
+            if (processed >= MAX_BACKFILL_GEOCODE_BATCH) {
+                break;
+            }
+            processed++;
+            if (geocodingService.geocodeCustomerNow(tenantId, c.getId(), true)) {
+                geocoded++;
+            }
+        }
+        int remaining = Math.max(0, unmapped.size() - geocoded);
+        return new GeocodeMissingResultResponse(geocoded, remaining);
+    }
+
+    private void scheduleGeocodingAfterCommitIfNeeded(UUID tenantId, Customer customer) {
+        if (customer.hasCoordinates() || !customer.hasGeocodeableAddress()) {
+            return;
+        }
+        UUID customerId = customer.getId();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    geocodingService.geocodeCustomerAsync(tenantId, customerId);
+                }
+            });
+        } else {
+            geocodingService.geocodeCustomerAsync(tenantId, customerId);
+        }
+    }
+
+    private static String normalizeGroupKey(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        return raw.trim().toLowerCase(Locale.ROOT);
     }
 
     @Transactional

@@ -55,6 +55,10 @@ public record PublicOrderItemResponse(
             List<String> careTips,
             List<PublicQuoteOptionResponse> quoteOptions
     ) {
+        // Only reveal diagnosis, price, and quote options to the customer once the shop explicitly releases the quote (QUOTE_SENT or later)
+        boolean quoteReleasedToCustomer = item.getStatus() != ItemStatus.RECEIVED
+                && item.getStatus() != ItemStatus.DIAGNOSING;
+
         return new PublicOrderItemResponse(
                 item.getItemIndex(),
                 orderNumber + "-" + item.getItemIndex(),
@@ -67,8 +71,8 @@ public record PublicOrderItemResponse(
                 item.getIntakeChecklist(),
                 item.getReportedIssue(),
                 item.getStatus(),
-                item.getTechnicalDiagnosis(),
-                item.getTotalPrice(),
+                quoteReleasedToCustomer ? item.getTechnicalDiagnosis() : null,
+                quoteReleasedToCustomer ? item.getTotalPrice() : BigDecimal.ZERO.setScale(2),
                 item.getEstimatedCompletionDate(),
                 item.getWarrantyDays(),
                 item.getApprovedAt(),
@@ -78,8 +82,8 @@ public record PublicOrderItemResponse(
                 item.getDiscardedAt(),
                 photos,
                 careTips == null ? List.of() : List.copyOf(careTips),
-                item.getSelectedQuoteOptionLabel(),
-                quoteOptions == null ? List.of() : List.copyOf(quoteOptions)
+                quoteReleasedToCustomer ? item.getSelectedQuoteOptionLabel() : null,
+                quoteReleasedToCustomer && quoteOptions != null ? List.copyOf(quoteOptions) : List.of()
         );
     }
 }

@@ -155,7 +155,7 @@ class ShopBrandingIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "shopName", "Oficina Marca",
-                                "document", "77889900000155",
+                                "document", "11444777000161",
                                 "phone", "11977776666",
                                 "ownerName", "Ana",
                                 "email", "ana@oficinamarca.com",

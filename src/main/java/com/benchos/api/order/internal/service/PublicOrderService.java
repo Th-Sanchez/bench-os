@@ -29,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,6 +41,7 @@ public class PublicOrderService {
     private final ServiceOrderItemRepository serviceOrderItemRepository;
     private final ItemPhotoRepository itemPhotoRepository;
     private final QuoteOptionRepository quoteOptionRepository;
+    private final EstimatedCompletionDateResolver estimatedCompletionDateResolver;
     private final TenantSettingsQuery tenantSettingsQuery;
     private final CustomerQuery customerQuery;
     private final ObjectStorageService objectStorageService;
@@ -52,6 +52,7 @@ public class PublicOrderService {
             ServiceOrderItemRepository serviceOrderItemRepository,
             ItemPhotoRepository itemPhotoRepository,
             QuoteOptionRepository quoteOptionRepository,
+            EstimatedCompletionDateResolver estimatedCompletionDateResolver,
             TenantSettingsQuery tenantSettingsQuery,
             CustomerQuery customerQuery,
             ObjectStorageService objectStorageService,
@@ -61,6 +62,7 @@ public class PublicOrderService {
         this.serviceOrderItemRepository = serviceOrderItemRepository;
         this.itemPhotoRepository = itemPhotoRepository;
         this.quoteOptionRepository = quoteOptionRepository;
+        this.estimatedCompletionDateResolver = estimatedCompletionDateResolver;
         this.tenantSettingsQuery = tenantSettingsQuery;
         this.customerQuery = customerQuery;
         this.objectStorageService = objectStorageService;
@@ -108,7 +110,11 @@ public class PublicOrderService {
         }
 
         TenantSettingsSnapshot settings = tenantSettingsQuery.getSettings(item.getTenantId());
-        LocalDate estimatedDate = LocalDate.now(ZoneOffset.UTC).plusDays(settings.defaultEstimatedDays());
+        LocalDate estimatedDate = estimatedCompletionDateResolver.resolveForApproval(
+                settings,
+                item.getTenantId(),
+                item.getId()
+        );
         item.transitionTo(ItemStatus.APPROVED, estimatedDate, null, now);
         serviceOrderItemRepository.saveAndFlush(item);
 

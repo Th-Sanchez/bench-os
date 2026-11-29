@@ -79,7 +79,7 @@ class PartRequestIntegrationTest {
     @Test
     void managesOnDemandPartRequestsWithRbacTenantIsolationAutoTransitionAndFinanceExpense() throws Exception {
         RegisteredShop shopA = registerShop("Oficina Pecas A", "11222333000181", "11999990001", "Dono A", "a@partsreq.com");
-        RegisteredShop shopB = registerShop("Oficina Pecas B", "44555666000192", "11999990002", "Dono B", "b@partsreq.com");
+        RegisteredShop shopB = registerShop("Oficina Pecas B", "45997418000153", "11999990002", "Dono B", "b@partsreq.com");
         String attendantToken = createStaffAndLogin(shopA.token(), "Atendente A", "att@partsreq.com", "ATTENDANT");
         String techToken = createStaffAndLogin(shopA.token(), "Tecnico A", "tech@partsreq.com", "TECHNICIAN");
 

@@ -1,6 +1,7 @@
 package com.benchos.api.iam.internal.entity;
 
 import com.benchos.api.iam.CommissionBasis;
+import com.benchos.api.iam.WorkingDaysCalculator;
 import com.benchos.api.shared.exception.BusinessRuleException;
 import com.benchos.api.shared.pix.PixBrCodeGenerator;
 import jakarta.persistence.Column;
@@ -12,11 +13,15 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "tenant_settings")
@@ -24,6 +29,7 @@ public class TenantSettings {
 
     public static final BigDecimal DEFAULT_LABOR_COST = BigDecimal.ZERO.setScale(2);
     public static final int DEFAULT_ESTIMATED_DAYS = 3;
+    public static final String DEFAULT_WORKING_DAYS_RAW = "MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY";
     public static final int DEFAULT_ABANDONMENT_DAYS = 180;
     public static final boolean DEFAULT_DELIVERY_SIGNATURE_ENABLED = false;
     public static final String DEFAULT_WHATSAPP_INTAKE_TEMPLATE =
@@ -42,6 +48,12 @@ public class TenantSettings {
 
     @Column(name = "default_estimated_days", nullable = false)
     private int defaultEstimatedDays;
+
+    @Column(name = "working_days", nullable = false, length = 64)
+    private String workingDays;
+
+    @Column(name = "daily_repair_capacity")
+    private Integer dailyRepairCapacity;
 
     @Column(name = "abandonment_days", nullable = false)
     private int abandonmentDays;
@@ -106,6 +118,8 @@ public class TenantSettings {
         settings.tenantId = tenantId;
         settings.defaultLaborCost = DEFAULT_LABOR_COST;
         settings.defaultEstimatedDays = DEFAULT_ESTIMATED_DAYS;
+        settings.workingDays = DEFAULT_WORKING_DAYS_RAW;
+        settings.dailyRepairCapacity = null;
         settings.abandonmentDays = DEFAULT_ABANDONMENT_DAYS;
         settings.whatsappIntakeTemplate = DEFAULT_WHATSAPP_INTAKE_TEMPLATE;
         settings.whatsappQuoteTemplate = DEFAULT_WHATSAPP_QUOTE_TEMPLATE;
@@ -243,6 +257,60 @@ public class TenantSettings {
         if (commissionBasis != null) {
             this.commissionBasis = commissionBasis;
         }
+    }
+
+    public List<DayOfWeek> getWorkingDaysList() {
+        if (this.workingDays == null || this.workingDays.isBlank()) {
+            return WorkingDaysCalculator.DEFAULT_WORKING_DAYS;
+        }
+        Set<DayOfWeek> parsed = EnumSet.noneOf(DayOfWeek.class);
+        for (String token : this.workingDays.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty()) {
+                try {
+                    parsed.add(DayOfWeek.valueOf(trimmed.toUpperCase()));
+                } catch (IllegalArgumentException ignored) {
+                    // Ignore malformed legacy values and keep valid entries
+                }
+            }
+        }
+        return parsed.isEmpty() ? WorkingDaysCalculator.DEFAULT_WORKING_DAYS : List.copyOf(parsed);
+    }
+
+    public void updateWorkingDays(List<DayOfWeek> requestedDays) {
+        if (requestedDays == null) {
+            return;
+        }
+        Set<DayOfWeek> normalized = EnumSet.noneOf(DayOfWeek.class);
+        for (DayOfWeek day : requestedDays) {
+            if (day != null) {
+                normalized.add(day);
+            }
+        }
+        if (normalized.isEmpty()) {
+            throw new BusinessRuleException("At least one working day must be selected");
+        }
+        this.workingDays = normalized.stream()
+                .map(DayOfWeek::name)
+                .collect(Collectors.joining(","));
+    }
+
+    public Integer getDailyRepairCapacity() {
+        return dailyRepairCapacity;
+    }
+
+    public void updateDailyRepairCapacity(Integer requestedCapacity, Boolean clearCapacity) {
+        if (Boolean.TRUE.equals(clearCapacity)) {
+            this.dailyRepairCapacity = null;
+            return;
+        }
+        if (requestedCapacity == null) {
+            return;
+        }
+        if (requestedCapacity < 1) {
+            throw new BusinessRuleException("Daily repair capacity must be at least 1");
+        }
+        this.dailyRepairCapacity = requestedCapacity;
     }
 
     private static String normalizeOptionalText(String raw, int maxLength, String fieldName) {

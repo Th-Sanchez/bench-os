@@ -4,6 +4,7 @@ import com.benchos.api.iam.CommissionBasis;
 import com.benchos.api.iam.internal.entity.TenantSettings;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,6 +13,8 @@ public record TenantSettingsResponse(
         UUID tenantId,
         BigDecimal defaultLaborCost,
         int defaultEstimatedDays,
+        List<DayOfWeek> workingDays,
+        Integer dailyRepairCapacity,
         int abandonmentDays,
         String whatsappIntakeTemplate,
         String whatsappQuoteTemplate,
@@ -36,6 +39,8 @@ public record TenantSettingsResponse(
                 settings.getTenantId(),
                 settings.getDefaultLaborCost(),
                 settings.getDefaultEstimatedDays(),
+                settings.getWorkingDaysList(),
+                settings.getDailyRepairCapacity(),
                 settings.getAbandonmentDays(),
                 settings.getWhatsappIntakeTemplate(),
                 settings.getWhatsappQuoteTemplate(),

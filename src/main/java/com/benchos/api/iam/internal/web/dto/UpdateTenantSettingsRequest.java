@@ -8,6 +8,8 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.util.List;
 
 public record UpdateTenantSettingsRequest(
         @NotNull @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal defaultLaborCost,
@@ -22,6 +24,9 @@ public record UpdateTenantSettingsRequest(
         @Size(max = 60) String pixReceiverName,
         @Size(max = 60) String pixReceiverCity,
         Boolean technicianAssignmentEnabled,
-        CommissionBasis commissionBasis
+        CommissionBasis commissionBasis,
+        List<DayOfWeek> workingDays,
+        @Min(1) Integer dailyRepairCapacity,
+        Boolean clearDailyRepairCapacity
 ) {
 }

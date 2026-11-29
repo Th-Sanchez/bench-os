@@ -86,7 +86,7 @@ class PasswordResetIntegrationTest {
 
     @Test
     void resetsPasswordWithEmailCodeAndBlocksReuse() throws Exception {
-        registerShop("Oficina Reset", "12345678000101", "11999990001", "Carlos", "carlos@reset.com", "OldPass123!");
+        registerShop("Oficina Reset", "45997418000153", "11999990001", "Carlos", "carlos@reset.com", "OldPass123!");
 
         mockMvc.perform(post("/api/v1/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -143,7 +143,7 @@ class PasswordResetIntegrationTest {
 
     @Test
     void enforcesAntiEnumerationAndBruteForceLockout() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Segura", "22345678000102", "11999990002", "Ana", "ana@segura.com", "InitPass123!");
+        RegisteredShop shop = registerShop("Oficina Segura", "33000167000101", "11999990002", "Ana", "ana@segura.com", "InitPass123!");
 
         // Unknown email returns 202 without sending email
         mockMvc.perform(post("/api/v1/auth/forgot-password")
@@ -201,8 +201,8 @@ class PasswordResetIntegrationTest {
 
     @Test
     void ownerResetsTeamMemberPasswordWithRbacAndTenantIsolation() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina A", "32345678000103", "11999990003", "Dono A", "donoa@shop.com", "OwnerPass1!");
-        RegisteredShop shopB = registerShop("Oficina B", "42345678000104", "11999990004", "Dono B", "donob@shop.com", "OwnerPass1!");
+        RegisteredShop shopA = registerShop("Oficina A", "60701190000104", "11999990003", "Dono A", "donoa@shop.com", "OwnerPass1!");
+        RegisteredShop shopB = registerShop("Oficina B", "11222333000181", "11999990004", "Dono B", "donob@shop.com", "OwnerPass1!");
 
         UUID techAId = createUser(shopA.token(), "Tecnico A", "teca@shop.com", "OldTechPass1!", "TECHNICIAN");
         UUID techBId = createUser(shopB.token(), "Tecnico B", "tecb@shop.com", "TechBPass1!", "TECHNICIAN");

@@ -110,4 +110,21 @@ public interface ServiceOrderItemRepository extends JpaRepository<ServiceOrderIt
             UUID tenantId,
             Collection<ItemStatus> statuses
     );
+
+    @Query("""
+            SELECT i.estimatedCompletionDate, COUNT(i)
+            FROM ServiceOrderItem i
+            WHERE i.tenantId = :tenantId
+              AND i.status IN :statuses
+              AND i.estimatedCompletionDate IS NOT NULL
+              AND i.estimatedCompletionDate >= :fromDate
+              AND i.id <> :excludeItemId
+            GROUP BY i.estimatedCompletionDate
+            """)
+    List<Object[]> countScheduledItemsByDate(
+            @Param("tenantId") UUID tenantId,
+            @Param("statuses") Collection<ItemStatus> statuses,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("excludeItemId") UUID excludeItemId
+    );
 }

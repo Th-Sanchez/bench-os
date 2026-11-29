@@ -112,7 +112,7 @@ class ServiceOrderConcurrencyIntegrationTest {
 
     @Test
     void concurrentPublicApproveAndRejectAllowsExactlyOneWinnerAndSingleEvent() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Concorrencia", "11222333000144", "11988881111", "Carlos", "carlos@conc.com");
+        RegisteredShop shop = registerShop("Oficina Concorrencia", "45997418000153", "11988881111", "Carlos", "carlos@conc.com");
         UUID customerId = createCustomer(shop.token(), "Maria Silva", "11977772222");
         QuotedOrder quoted = createQuotedOrder(shop.token(), customerId);
 
@@ -173,7 +173,7 @@ class ServiceOrderConcurrencyIntegrationTest {
 
     @Test
     void concurrentPublicApproveAndStaffRejectAllowsExactlyOneWinner() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Mista", "22333444000155", "11988882222", "Paulo", "paulo@mista.com");
+        RegisteredShop shop = registerShop("Oficina Mista", "33000167000101", "11988882222", "Paulo", "paulo@mista.com");
         UUID customerId = createCustomer(shop.token(), "Joao Souza", "11977773333");
         QuotedOrder quoted = createQuotedOrder(shop.token(), customerId);
 
@@ -224,7 +224,7 @@ class ServiceOrderConcurrencyIntegrationTest {
 
     @Test
     void concurrentDoubleDeliveryPreventsDuplicateFinancialTransactions() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Caixa", "33444555000166", "11988883333", "Marcos", "marcos@caixa.com");
+        RegisteredShop shop = registerShop("Oficina Caixa", "60701190000104", "11988883333", "Marcos", "marcos@caixa.com");
         UUID customerId = createCustomer(shop.token(), "Clara Lima", "11977774444");
         QuotedOrder quoted = createQuotedOrder(shop.token(), customerId);
 
@@ -290,7 +290,7 @@ class ServiceOrderConcurrencyIntegrationTest {
 
     @Test
     void optimisticLockVersionPreventsStaleOverwrite() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Version", "44555666000177", "11988884444", "Lia", "lia@version.com");
+        RegisteredShop shop = registerShop("Oficina Version", "11222333000181", "11988884444", "Lia", "lia@version.com");
         UUID customerId = createCustomer(shop.token(), "Bruno Alves", "11977775555");
         QuotedOrder quoted = createQuotedOrder(shop.token(), customerId);
 

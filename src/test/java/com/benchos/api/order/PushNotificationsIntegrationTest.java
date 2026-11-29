@@ -104,8 +104,8 @@ class PushNotificationsIntegrationTest {
 
     @Test
     void registersReassignsAndUnregistersPushTokensWithTenantIsolation() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Push A", "11111111000101", "11999991111", "Dono A", "pusha@shop.com");
-        RegisteredShop shopB = registerShop("Oficina Push B", "22222222000102", "11999992222", "Dono B", "pushb@shop.com");
+        RegisteredShop shopA = registerShop("Oficina Push A", "11222333000181", "11999991111", "Dono A", "pusha@shop.com");
+        RegisteredShop shopB = registerShop("Oficina Push B", "11444777000161", "11999992222", "Dono B", "pushb@shop.com");
 
         // Invalid token format -> 422
         mockMvc.perform(post("/api/v1/users/me/push-tokens")
@@ -166,8 +166,8 @@ class PushNotificationsIntegrationTest {
     @Test
     @SuppressWarnings("unchecked")
     void dispatchesAsyncPushOnPublicQuoteApprovalAndPrunesInvalidTokens() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Bancada", "33333333000103", "11999993333", "Dono Bancada", "bancada@shop.com");
-        RegisteredShop shopB = registerShop("Outra Oficina", "44444444000104", "11999994444", "Dono B", "outra@shop.com");
+        RegisteredShop shopA = registerShop("Oficina Bancada", "04252011000110", "11999993333", "Dono Bancada", "bancada@shop.com");
+        RegisteredShop shopB = registerShop("Outra Oficina", "33000167000101", "11999994444", "Dono B", "outra@shop.com");
 
         String ownerTokenA = "ExponentPushToken[shopA-owner]";
         String staleTokenA = "ExponentPushToken[shopA-stale]";
@@ -216,7 +216,7 @@ class PushNotificationsIntegrationTest {
     @Test
     @SuppressWarnings("unchecked")
     void dailyAlertJobsNotifyOnlyOwnersForDueStoreCreditAndOrderDeadlines() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Alertas", "55555555000105", "11999995555", "Dono Alertas", "alertas@shop.com");
+        RegisteredShop shop = registerShop("Oficina Alertas", "60701190000104", "11999995555", "Dono Alertas", "alertas@shop.com");
         String ownerPushToken = "ExponentPushToken[alerts-owner]";
         String techPushToken = "ExponentPushToken[alerts-tech]";
 
@@ -230,14 +230,20 @@ class PushNotificationsIntegrationTest {
         createStoreCreditExpense(shop.token(), supplierId, "Magnetron", "150.00", today.minusDays(2));
         createStoreCreditExpense(shop.token(), supplierId, "Capacitor", "80.00", today);
 
-        // 2. Create an approved order item whose estimatedCompletionDate is today + 3 days
+        // 2. Create an approved order item and capture its calculated working-days estimatedCompletionDate
         UUID customerId = createCustomer(shop.token(), "João Lima", "11977776666");
         CreatedOrder order = createOrderWithQuotedItem(shop.token(), customerId);
-        mockMvc.perform(post("/api/v1/orders/{orderId}/items/{itemId}/status", order.orderId(), order.itemId())
+        MvcResult approveResult = mockMvc.perform(post("/api/v1/orders/{orderId}/items/{itemId}/status", order.orderId(), order.itemId())
                         .header("Authorization", "Bearer " + shop.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", "APPROVED"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn();
+        LocalDate itemEstimatedDate = LocalDate.parse(
+                objectMapper.readTree(approveResult.getResponse().getContentAsString())
+                        .get("estimatedCompletionDate")
+                        .asString()
+        );
 
         clearInvocations(pushNotificationSender);
 
@@ -255,8 +261,8 @@ class PushNotificationsIntegrationTest {
 
         clearInvocations(pushNotificationSender);
 
-        // Run order deadline alert job on reference date = today + 3 days (item due that day)
-        int orderNotified = orderDeadlineAlertJob.dispatchDeadlineAlerts(today.plusDays(3));
+        // Run order deadline alert job on reference date = itemEstimatedDate (item due that day)
+        int orderNotified = orderDeadlineAlertJob.dispatchDeadlineAlerts(itemEstimatedDate);
         assertThat(orderNotified).isEqualTo(1);
 
         ArgumentCaptor<List<PushMessage>> orderCaptor = ArgumentCaptor.forClass(List.class);

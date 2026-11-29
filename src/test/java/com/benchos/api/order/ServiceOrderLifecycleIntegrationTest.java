@@ -107,8 +107,8 @@ class ServiceOrderLifecycleIntegrationTest {
 
     @Test
     void executesFullMultiItemOrderLifecycleSplitPaymentWhatsappLinkAndPublicTracking() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina do Pai", "12345678000101", "11999990001", "Carlos", "carlos@pai.com", "Secret123!");
-        RegisteredShop shopB = registerShop("Oficina do Primo", "98765432000102", "11999990002", "Marcos", "marcos@primo.com", "Secret123!");
+        RegisteredShop shopA = registerShop("Oficina do Pai", "33000167000101", "11999990001", "Carlos", "carlos@pai.com", "Secret123!");
+        RegisteredShop shopB = registerShop("Oficina do Primo", "60701190000104", "11999990002", "Marcos", "marcos@primo.com", "Secret123!");
 
         // Customize Shop A settings (estimated days = 5, custom WhatsApp template with {tag})
         mockMvc.perform(put("/api/v1/tenant/settings")
@@ -184,13 +184,38 @@ class ServiceOrderLifecycleIntegrationTest {
                         .header("Authorization", "Bearer " + shopB.token()))
                 .andExpect(status().isNotFound());
 
-        // Approve Item 1 -> calculates estimatedCompletionDate = today + 5 days
-        LocalDate expectedEstimate = LocalDate.now(ZoneOffset.UTC).plusDays(5);
+        // Approve Item 1 -> calculates estimatedCompletionDate using workshop working days (default Mon-Fri)
+        LocalDate todayWorkshop = LocalDate.now(com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
+        LocalDate expectedEstimate = com.benchos.api.iam.WorkingDaysCalculator.addWorkingDays(
+                todayWorkshop,
+                5,
+                com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKING_DAYS
+        );
         transition(shopA.token(), orderId, item1Id, "APPROVED", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.estimatedCompletionDate").value(expectedEstimate.toString()))
                 .andExpect(jsonPath("$.approvedAt").isNotEmpty());
+
+        // Manually override estimatedCompletionDate (e.g. holiday / busy week)
+        LocalDate manualDate = expectedEstimate.plusDays(4);
+        mockMvc.perform(patch("/api/v1/orders/{orderId}/items/{itemId}/estimated-completion-date", orderId, item1Id)
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "estimatedCompletionDate", manualDate.toString()
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estimatedCompletionDate").value(manualDate.toString()));
+
+        // Cross-tenant manual deadline update returns 404
+        mockMvc.perform(patch("/api/v1/orders/{orderId}/items/{itemId}/estimated-completion-date", orderId, item1Id)
+                        .header("Authorization", "Bearer " + shopB.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "estimatedCompletionDate", manualDate.plusDays(1).toString()
+                        ))))
+                .andExpect(status().isNotFound());
 
         // Price lock after APPROVED -> 422
         updateQuote(shopA.token(), orderId, item1Id, "Attempt edit", "120.00", "150.00", "0.00", 90)
@@ -302,7 +327,7 @@ class ServiceOrderLifecycleIntegrationTest {
 
     @Test
     void enforcesAbandonmentDiscardPolicyAndCancellationRules() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Central", "11122233000199", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
+        RegisteredShop shop = registerShop("Oficina Central", "11222333000181", "11988887777", "Paulo", "paulo@central.com", "MasterPass1!");
         UUID customerId = createCustomer(shop.token(), "Joao Lima", "(11) 97777-8888");
 
         JsonNode order = createOrder(shop.token(), customerId, null, List.of(
@@ -371,7 +396,7 @@ class ServiceOrderLifecycleIntegrationTest {
     @Test
     void allowsPublicWebTrackingPageAndCustomerQuoteApprovalOrRejectionWithoutAuth() throws Exception {
         RegisteredShop shop = registerShop(
-                "Oficina Publica", "44555666000177", "11988887777",
+                "Oficina Publica", "11444777000161", "11988887777",
                 "Owner Public", "owner.public.approve@benchos.com", "StrongPass123!"
         );
         UUID customerId = createCustomer(shop.token(), "Joao Cliente", "11977776666");
@@ -391,10 +416,25 @@ class ServiceOrderLifecycleIntegrationTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Acompanhamento de reparo")));
 
-        // Move both items to QUOTE_SENT
+        // Move item 1 to DIAGNOSING and fill draft quote: public /track must NOT expose diagnosis or price yet
         transition(shop.token(), orderId, item1Id, "DIAGNOSING", null).andExpect(status().isOk());
         updateQuote(shop.token(), orderId, item1Id, "Capacitor", "80.00", "40.00", "0.00", 90).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/public/orders/{publicToken}", publicToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].status").value("DIAGNOSING"))
+                .andExpect(jsonPath("$.items[0].technicalDiagnosis").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[0].totalPrice").value(0))
+                .andExpect(jsonPath("$.items[0].quoteOptions").isEmpty());
+
+        // Release quote (QUOTE_SENT) -> public /track now exposes diagnosis and price
         transition(shop.token(), orderId, item1Id, "QUOTE_SENT", null).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/public/orders/{publicToken}", publicToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].status").value("QUOTE_SENT"))
+                .andExpect(jsonPath("$.items[0].technicalDiagnosis").value("Capacitor"))
+                .andExpect(jsonPath("$.items[0].totalPrice").value(120.00));
 
         transition(shop.token(), orderId, item2Id, "DIAGNOSING", null).andExpect(status().isOk());
         updateQuote(shop.token(), orderId, item2Id, "Motor burnt", "80.00", "90.00", "0.00", 90).andExpect(status().isOk());
@@ -407,6 +447,54 @@ class ServiceOrderLifecycleIntegrationTest {
                 .andExpect(jsonPath("$.items[0].status").value("APPROVED"))
                 .andExpect(jsonPath("$.items[0].approvedAt").isNotEmpty())
                 .andExpect(jsonPath("$.items[0].estimatedCompletionDate").isNotEmpty());
+
+        // Configure daily repair capacity = 1 and approve a second item -> must spill to next working day!
+        mockMvc.perform(put("/api/v1/tenant/settings")
+                        .header("Authorization", "Bearer " + shop.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "defaultLaborCost", new BigDecimal("50.00"),
+                                "defaultEstimatedDays", 3,
+                                "abandonmentDays", 180,
+                                "whatsappQuoteTemplate", "Orcamento {totalPrice}",
+                                "dailyRepairCapacity", 1
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyRepairCapacity").value(1));
+
+        JsonNode overflowOrder = createOrder(shop.token(), customerId, null, List.of(
+                Map.of("applianceType", "Fan", "brand", "Arno", "voltage", "V110", "reportedIssue", "Not spinning")
+        ));
+        UUID overflowOrderId = UUID.fromString(overflowOrder.get("id").asString());
+        UUID overflowItemId = UUID.fromString(overflowOrder.get("items").get(0).get("id").asString());
+        transition(shop.token(), overflowOrderId, overflowItemId, "DIAGNOSING", null).andExpect(status().isOk());
+        updateQuote(shop.token(), overflowOrderId, overflowItemId, "Bushing", "50.00", "20.00", "0.00", 90).andExpect(status().isOk());
+        transition(shop.token(), overflowOrderId, overflowItemId, "QUOTE_SENT", null).andExpect(status().isOk());
+
+        LocalDate todayWorkshop = LocalDate.now(com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKSHOP_ZONE);
+        LocalDate firstSlot = com.benchos.api.iam.WorkingDaysCalculator.addWorkingDays(
+                todayWorkshop, 3, com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKING_DAYS
+        );
+        LocalDate spilledSlot = com.benchos.api.iam.WorkingDaysCalculator.addWorkingDays(
+                firstSlot, 1, com.benchos.api.iam.WorkingDaysCalculator.DEFAULT_WORKING_DAYS
+        );
+        transition(shop.token(), overflowOrderId, overflowItemId, "APPROVED", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estimatedCompletionDate").value(spilledSlot.toString()));
+
+        // Clearing dailyRepairCapacity resets back to null (unlimited)
+        mockMvc.perform(put("/api/v1/tenant/settings")
+                        .header("Authorization", "Bearer " + shop.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "defaultLaborCost", new BigDecimal("50.00"),
+                                "defaultEstimatedDays", 3,
+                                "abandonmentDays", 180,
+                                "whatsappQuoteTemplate", "Orcamento {totalPrice}",
+                                "clearDailyRepairCapacity", true
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyRepairCapacity").value(org.hamcrest.Matchers.nullValue()));
 
         // Duplicate decision on already-approved item -> 422
         mockMvc.perform(post("/api/v1/public/orders/{publicToken}/items/1/reject", publicToken))
@@ -421,7 +509,7 @@ class ServiceOrderLifecycleIntegrationTest {
     @Test
     void blocksAttendantFromTechnicalQuoteAndStatusTransitionsWhileAllowingCounterFlow() throws Exception {
         RegisteredShop shop = registerShop(
-                "Oficina RBAC", "55666777000188", "11966665555",
+                "Oficina RBAC", "11222333000181", "11966665555",
                 "Owner Rbac", "owner.rbac.order@benchos.com", "StrongPass123!"
         );
 
@@ -475,7 +563,7 @@ class ServiceOrderLifecycleIntegrationTest {
     @Test
     void generatesConsolidatedOrderWhatsappMessagesByStageAndManagesCustomApplianceTypes() throws Exception {
         RegisteredShop shop = registerShop(
-                "Oficina Consolidada", "66777888000199", "11944443333",
+                "Oficina Consolidada", "11444777000161", "11944443333",
                 "Owner Consolidado", "owner.consolidated@benchos.com", "StrongPass123!"
         );
 
@@ -571,8 +659,8 @@ class ServiceOrderLifecycleIntegrationTest {
 
     @Test
     void opensLinkedWarrantyReturnOrderWithoutFinancialDistortionAndEnforcesTenantIsolation() throws Exception {
-        RegisteredShop shopA = registerShop("Oficina Garantia A", "77888999000111", "11911112222", "Dono A", "garantia-a@shop.com", "StrongPass123!");
-        RegisteredShop shopB = registerShop("Oficina Garantia B", "88999000000122", "11922223333", "Dono B", "garantia-b@shop.com", "StrongPass123!");
+        RegisteredShop shopA = registerShop("Oficina Garantia A", "04252011000110", "11911112222", "Dono A", "garantia-a@shop.com", "StrongPass123!");
+        RegisteredShop shopB = registerShop("Oficina Garantia B", "45997418000153", "11922223333", "Dono B", "garantia-b@shop.com", "StrongPass123!");
 
         UUID customerId = createCustomer(shopA.token(), "Fernanda Costa", "11988885555");
         JsonNode originalOrder = createOrder(shopA.token(), customerId, null, List.of(

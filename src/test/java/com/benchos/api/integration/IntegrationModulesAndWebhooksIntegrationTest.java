@@ -145,7 +145,7 @@ class IntegrationModulesAndWebhooksIntegrationTest {
     @Test
     void tenantApiExposesModulesReadOnlyAndPreventsSelfServiceMutations() throws Exception {
         RegisteredShop shopA = registerShop("Oficina A", "11222333000181", "11999990001", "Dono A", "a@oficina.com");
-        RegisteredShop shopB = registerShop("Oficina B", "22333444000192", "11999990002", "Dono B", "b@oficina.com");
+        RegisteredShop shopB = registerShop("Oficina B", "04252011000110", "11999990002", "Dono B", "b@oficina.com");
 
         // Shop owners cannot self-provision modules or webhooks via public tenant API
         mockMvc.perform(put("/api/v1/integrations/modules/counter_tv_board")
@@ -198,7 +198,7 @@ class IntegrationModulesAndWebhooksIntegrationTest {
 
     @Test
     void platformProvisionedWebhookReceivesSignedAsyncOrderEventsAndSupportsRetryAndRotation() throws Exception {
-        RegisteredShop shop = registerShop("Oficina Hook", "33444555000103", "11988887777", "Dono Hook", "hook@oficina.com");
+        RegisteredShop shop = registerShop("Oficina Hook", "45997418000153", "11988887777", "Dono Hook", "hook@oficina.com");
         String targetUrl = "http://127.0.0.1:" + webhookPort + "/hook";
 
         // 1. Platform provisions webhook endpoint for the shop

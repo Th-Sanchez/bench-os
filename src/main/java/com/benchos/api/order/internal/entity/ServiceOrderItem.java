@@ -422,6 +422,16 @@ public class ServiceOrderItem extends TenantAwareEntity {
         touch(now != null ? now : Instant.now());
     }
 
+    public void updateEstimatedCompletionDate(LocalDate estimatedCompletionDate, Instant now) {
+        if (this.status.isTerminal() || this.status == ItemStatus.REJECTED) {
+            throw new BusinessRuleException(
+                    "Cannot change estimated completion date for an item in " + this.status + " status"
+            );
+        }
+        this.estimatedCompletionDate = estimatedCompletionDate;
+        touch(now != null ? now : Instant.now());
+    }
+
     public BigDecimal calculateCommissionAmount(BigDecimal effectivePercent, CommissionBasis basis) {
         if (effectivePercent == null || effectivePercent.compareTo(BigDecimal.ZERO) <= 0
                 || this.totalPrice == null || this.totalPrice.compareTo(BigDecimal.ZERO) <= 0) {
