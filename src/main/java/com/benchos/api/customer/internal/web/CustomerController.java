@@ -4,7 +4,9 @@ import com.benchos.api.customer.internal.service.CustomerService;
 import com.benchos.api.customer.internal.web.dto.BatchImportCustomersRequest;
 import com.benchos.api.customer.internal.web.dto.BatchImportCustomersResponse;
 import com.benchos.api.customer.internal.web.dto.CreateCustomerRequest;
+import com.benchos.api.customer.internal.web.dto.CustomerOriginsResponse;
 import com.benchos.api.customer.internal.web.dto.CustomerResponse;
+import com.benchos.api.customer.internal.web.dto.GeocodeMissingResultResponse;
 import com.benchos.api.customer.internal.web.dto.UpdateCustomerRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -50,6 +52,18 @@ public class CustomerController {
     @PreAuthorize("hasAnyRole('OWNER', 'ATTENDANT', 'TECHNICIAN')")
     public List<CustomerResponse> searchCustomers(@RequestParam(required = false) String query) {
         return customerService.searchCustomers(query);
+    }
+
+    @GetMapping("/origins")
+    @PreAuthorize("hasAnyRole('OWNER', 'ATTENDANT', 'TECHNICIAN')")
+    public CustomerOriginsResponse getCustomerOrigins() {
+        return customerService.getCustomerOrigins();
+    }
+
+    @PostMapping("/geocode-missing")
+    @PreAuthorize("hasAnyRole('OWNER', 'ATTENDANT', 'TECHNICIAN')")
+    public GeocodeMissingResultResponse geocodeMissingCustomers() {
+        return customerService.geocodeMissingCustomers();
     }
 
     @GetMapping("/{id}")

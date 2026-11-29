@@ -38,7 +38,11 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
             SELECT c FROM Customer c
             WHERE c.tenantId = :tenantId
               AND c.deletedAt IS NULL
-              AND LOWER(c.name) LIKE LOWER(CONCAT('%', :nameTerm, '%'))
+              AND (
+                    LOWER(c.name) LIKE LOWER(CONCAT('%', :nameTerm, '%'))
+                    OR LOWER(COALESCE(c.neighborhood, '')) LIKE LOWER(CONCAT('%', :nameTerm, '%'))
+                    OR LOWER(COALESCE(c.city, '')) LIKE LOWER(CONCAT('%', :nameTerm, '%'))
+                  )
             ORDER BY c.name ASC, c.createdAt DESC
             """)
     List<Customer> searchActiveByName(
@@ -52,6 +56,8 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
               AND c.deletedAt IS NULL
               AND (
                     LOWER(c.name) LIKE LOWER(CONCAT('%', :nameTerm, '%'))
+                    OR LOWER(COALESCE(c.neighborhood, '')) LIKE LOWER(CONCAT('%', :nameTerm, '%'))
+                    OR LOWER(COALESCE(c.city, '')) LIKE LOWER(CONCAT('%', :nameTerm, '%'))
                     OR c.phone LIKE CONCAT('%', :phoneDigits, '%')
                   )
             ORDER BY c.name ASC, c.createdAt DESC

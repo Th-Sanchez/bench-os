@@ -133,6 +133,8 @@ benchos:
     dsn: ${SENTRY_DSN:}
     environment: ${SENTRY_ENVIRONMENT:local}
     release: ${SENTRY_RELEASE:benchos-api@1.0.0}
+  geocoding:
+    enabled: ${GEOCODING_ENABLED:true}
   billing:
     trial-days: ${BILLING_TRIAL_DAYS:14}
     grace-period-days: ${BILLING_GRACE_PERIOD_DAYS:5}

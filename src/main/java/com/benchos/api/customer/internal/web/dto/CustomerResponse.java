@@ -12,6 +12,14 @@ public record CustomerResponse(
         String phone,
         String document,
         String notes,
+        String zipCode,
+        String street,
+        String streetNumber,
+        String neighborhood,
+        String city,
+        String state,
+        Double latitude,
+        Double longitude,
         Instant createdAt
 ) {
     public static CustomerResponse from(Customer customer) {
@@ -22,6 +30,14 @@ public record CustomerResponse(
                 customer.getPhone(),
                 customer.getDocument(),
                 customer.getNotes(),
+                customer.getZipCode(),
+                customer.getStreet(),
+                customer.getStreetNumber(),
+                customer.getNeighborhood(),
+                customer.getCity(),
+                customer.getState(),
+                customer.getLatitude(),
+                customer.getLongitude(),
                 customer.getCreatedAt()
         );
     }

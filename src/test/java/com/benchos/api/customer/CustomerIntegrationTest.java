@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "benchos.geocoding.enabled=false")
 @Import(TestcontainersConfiguration.class)
 class CustomerIntegrationTest {
 
@@ -314,6 +314,120 @@ class CustomerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.importedCount").value(2))
                 .andExpect(jsonPath("$.duplicatesSkipped").value(0));
+    }
+
+    @Test
+    void persistsCustomerAddressSearchesByNeighborhoodAndAggregatesMarketingOrigins() throws Exception {
+        RegisteredShop shopA = registerShop("Oficina Mapa A", "04252011000110", "11999991001", "Carlos", "mapa-a@shop.com", "MasterPass1!");
+        RegisteredShop shopB = registerShop("Oficina Mapa B", "45997418000153", "11999991002", "Marcos", "mapa-b@shop.com", "MasterPass1!");
+
+        // Create customers with addresses & coordinates in Shop A
+        Map<String, Object> c1 = new LinkedHashMap<>();
+        c1.put("name", "Ana Moema");
+        c1.put("phone", "(11) 98888-0001");
+        c1.put("zipCode", "04077-020");
+        c1.put("street", "Av. Ibirapuera");
+        c1.put("streetNumber", "1200");
+        c1.put("neighborhood", "Moema");
+        c1.put("city", "São Paulo");
+        c1.put("state", "sp");
+        c1.put("latitude", -23.6012);
+        c1.put("longitude", -46.6656);
+
+        MvcResult r1 = mockMvc.perform(post("/api/v1/customers")
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(c1)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.zipCode").value("04077020"))
+                .andExpect(jsonPath("$.neighborhood").value("Moema"))
+                .andExpect(jsonPath("$.city").value("São Paulo"))
+                .andExpect(jsonPath("$.state").value("SP"))
+                .andExpect(jsonPath("$.latitude").value(-23.6012))
+                .andReturn();
+        String c1Id = objectMapper.readTree(r1.getResponse().getContentAsString()).get("id").asString();
+
+        Map<String, Object> c2 = new LinkedHashMap<>();
+        c2.put("name", "Bruno Moema");
+        c2.put("phone", "(11) 98888-0002");
+        c2.put("neighborhood", "moema");
+        c2.put("city", "São Paulo");
+        c2.put("state", "SP");
+        c2.put("latitude", -23.6020);
+        c2.put("longitude", -46.6660);
+
+        mockMvc.perform(post("/api/v1/customers")
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(c2)))
+                .andExpect(status().isCreated());
+
+        Map<String, Object> c3 = new LinkedHashMap<>();
+        c3.put("name", "Carla Centro");
+        c3.put("phone", "(11) 98888-0003");
+        c3.put("neighborhood", "Centro");
+        c3.put("city", "São Paulo");
+        c3.put("state", "SP");
+
+        mockMvc.perform(post("/api/v1/customers")
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(c3)))
+                .andExpect(status().isCreated());
+
+        // Customer without address in Shop A
+        createCustomer(shopA.token(), "Diego Sem Endereco", "(11) 98888-0004", null, null);
+
+        // Customer in Shop B should NOT leak into Shop A origins
+        mockMvc.perform(post("/api/v1/customers")
+                        .header("Authorization", "Bearer " + shopB.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "Shop B Pinheiros",
+                                "phone", "(11) 98888-0009",
+                                "neighborhood", "Pinheiros",
+                                "city", "São Paulo",
+                                "state", "SP"
+                        ))))
+                .andExpect(status().isCreated());
+
+        // Search by neighborhood matches Ana & Bruno
+        mockMvc.perform(get("/api/v1/customers")
+                        .param("query", "Moema")
+                        .header("Authorization", "Bearer " + shopA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        // Origins summary aggregates case-insensitively and respects tenant isolation
+        mockMvc.perform(get("/api/v1/customers/origins")
+                        .header("Authorization", "Bearer " + shopA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCustomers").value(4))
+                .andExpect(jsonPath("$.customersWithAddress").value(3))
+                .andExpect(jsonPath("$.mappedCustomers").value(2))
+                .andExpect(jsonPath("$.unmappedWithAddress").value(1))
+                .andExpect(jsonPath("$.workshop.name").value("Oficina Mapa A"))
+                .andExpect(jsonPath("$.neighborhoods.length()").value(2))
+                .andExpect(jsonPath("$.neighborhoods[0].neighborhood").value("Moema"))
+                .andExpect(jsonPath("$.neighborhoods[0].customerCount").value(2))
+                .andExpect(jsonPath("$.neighborhoods[1].neighborhood").value("Centro"))
+                .andExpect(jsonPath("$.neighborhoods[1].customerCount").value(1))
+                .andExpect(jsonPath("$.points.length()").value(2));
+
+        // Updating address clears stale coordinates when new lat/lng aren't provided
+        mockMvc.perform(put("/api/v1/customers/{id}", c1Id)
+                        .header("Authorization", "Bearer " + shopA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "Ana Vila Mariana",
+                                "phone", "11988880001",
+                                "neighborhood", "Vila Mariana",
+                                "city", "São Paulo",
+                                "state", "SP"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.neighborhood").value("Vila Mariana"))
+                .andExpect(jsonPath("$.latitude").value(org.hamcrest.Matchers.nullValue()));
     }
 
     private RegisteredShop registerShop(
