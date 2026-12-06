@@ -11,6 +11,7 @@ public record UpdateCustomerRequest(
         @Size(max = 12) String zipCode,
         @Size(max = 160) String street,
         @Size(max = 24) String streetNumber,
+        @Size(max = 120) String addressComplement,
         @Size(max = 100) String neighborhood,
         @Size(max = 100) String city,
         @Size(max = 2) String state,

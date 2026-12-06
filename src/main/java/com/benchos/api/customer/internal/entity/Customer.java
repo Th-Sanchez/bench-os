@@ -44,6 +44,9 @@ public class Customer extends TenantAwareEntity {
     @Column(name = "street_number", length = 24)
     private String streetNumber;
 
+    @Column(name = "address_complement", length = 120)
+    private String addressComplement;
+
     @Column(length = 100)
     private String neighborhood;
 
@@ -69,7 +72,7 @@ public class Customer extends TenantAwareEntity {
     }
 
     public Customer(UUID tenantId, String name, String normalizedPhone, String document, String notes) {
-        this(tenantId, name, normalizedPhone, document, notes, null, null, null, null, null, null, null, null);
+        this(tenantId, name, normalizedPhone, document, notes, null, null, null, null, null, null, null, null, null);
     }
 
     public Customer(
@@ -81,6 +84,7 @@ public class Customer extends TenantAwareEntity {
             String zipCode,
             String street,
             String streetNumber,
+            String addressComplement,
             String neighborhood,
             String city,
             String state,
@@ -93,7 +97,7 @@ public class Customer extends TenantAwareEntity {
         this.phone = normalizedPhone;
         this.document = normalizeOptional(document);
         this.notes = normalizeOptional(notes);
-        applyAddress(zipCode, street, streetNumber, neighborhood, city, state, latitude, longitude);
+        applyAddress(zipCode, street, streetNumber, addressComplement, neighborhood, city, state, latitude, longitude);
         this.createdAt = Instant.now();
     }
 
@@ -129,6 +133,7 @@ public class Customer extends TenantAwareEntity {
             String zipCode,
             String street,
             String streetNumber,
+            String addressComplement,
             String neighborhood,
             String city,
             String state,
@@ -139,13 +144,14 @@ public class Customer extends TenantAwareEntity {
         this.phone = normalizedPhone;
         this.document = normalizeOptional(document);
         this.notes = normalizeOptional(notes);
-        applyAddress(zipCode, street, streetNumber, neighborhood, city, state, latitude, longitude);
+        applyAddress(zipCode, street, streetNumber, addressComplement, neighborhood, city, state, latitude, longitude);
     }
 
     private void applyAddress(
             String rawZipCode,
             String rawStreet,
             String rawStreetNumber,
+            String rawAddressComplement,
             String rawNeighborhood,
             String rawCity,
             String rawState,
@@ -155,6 +161,7 @@ public class Customer extends TenantAwareEntity {
         String nextZip = normalizeZipCode(rawZipCode);
         String nextStreet = normalizeOptional(rawStreet);
         String nextNumber = normalizeOptional(rawStreetNumber);
+        String nextComplement = normalizeOptional(rawAddressComplement);
         String nextNeighborhood = normalizeOptional(rawNeighborhood);
         String nextCity = normalizeOptional(rawCity);
         String nextState = normalizeState(rawState);
@@ -169,6 +176,7 @@ public class Customer extends TenantAwareEntity {
         this.zipCode = nextZip;
         this.street = nextStreet;
         this.streetNumber = nextNumber;
+        this.addressComplement = nextComplement;
         this.neighborhood = nextNeighborhood;
         this.city = nextCity;
         this.state = nextState;
@@ -207,6 +215,11 @@ public class Customer extends TenantAwareEntity {
             if (this.streetNumber != null) {
                 sb.append(", ").append(this.streetNumber);
             }
+            if (this.addressComplement != null) {
+                sb.append(" - ").append(this.addressComplement);
+            }
+        } else if (this.addressComplement != null) {
+            sb.append(this.addressComplement);
         }
         if (this.neighborhood != null) {
             if (!sb.isEmpty()) {
@@ -269,6 +282,10 @@ public class Customer extends TenantAwareEntity {
 
     public String getStreetNumber() {
         return streetNumber;
+    }
+
+    public String getAddressComplement() {
+        return addressComplement;
     }
 
     public String getNeighborhood() {
