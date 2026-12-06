@@ -328,6 +328,7 @@ class CustomerIntegrationTest {
         c1.put("zipCode", "04077-020");
         c1.put("street", "Av. Ibirapuera");
         c1.put("streetNumber", "1200");
+        c1.put("addressComplement", "Apto 42, Bloco B");
         c1.put("neighborhood", "Moema");
         c1.put("city", "São Paulo");
         c1.put("state", "sp");
@@ -340,6 +341,7 @@ class CustomerIntegrationTest {
                         .content(objectMapper.writeValueAsString(c1)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.zipCode").value("04077020"))
+                .andExpect(jsonPath("$.addressComplement").value("Apto 42, Bloco B"))
                 .andExpect(jsonPath("$.neighborhood").value("Moema"))
                 .andExpect(jsonPath("$.city").value("São Paulo"))
                 .andExpect(jsonPath("$.state").value("SP"))
@@ -421,11 +423,13 @@ class CustomerIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "name", "Ana Vila Mariana",
                                 "phone", "11988880001",
+                                "addressComplement", "Casa 2",
                                 "neighborhood", "Vila Mariana",
                                 "city", "São Paulo",
                                 "state", "SP"
                         ))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.addressComplement").value("Casa 2"))
                 .andExpect(jsonPath("$.neighborhood").value("Vila Mariana"))
                 .andExpect(jsonPath("$.latitude").value(org.hamcrest.Matchers.nullValue()));
     }
