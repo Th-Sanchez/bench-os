@@ -16,6 +16,7 @@ public record UpdateItemQuoteRequest(
         @DecimalMin("0.00") BigDecimal partsCostActual,
         @NotNull @DecimalMin("0.00") BigDecimal discount,
         @Min(0) Integer warrantyDays,
-        @Size(max = 4) List<@Valid QuoteOptionRequest> quoteOptions
+        @Size(max = 4) List<@Valid QuoteOptionRequest> quoteOptions,
+        @Size(max = 30) List<@Valid QuotePartRequest> quoteParts
 ) {
 }

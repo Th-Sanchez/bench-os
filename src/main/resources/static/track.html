@@ -331,6 +331,59 @@
       border-radius: 8px;
     }
 
+    /* Itemized Quote Parts Breakdown */
+    .quote-parts-box {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .quote-parts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .quote-part-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .quote-part-name {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+    .quote-part-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+    .quote-part-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+    .quote-parts-subrow {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-subtle);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .quote-parts-subrow.discount {
+      color: var(--success-dark);
+    }
+
     /* Customer Quote Decision Box */
     .decision-box {
       background: var(--warning-soft);
@@ -1066,6 +1119,32 @@
           const priceValue = quoteReleased ? (Number(item.totalPrice) || 0) : 0;
           const quoteOptions = quoteReleased && Array.isArray(item.quoteOptions) ? item.quoteOptions : [];
           const hasMultiOptions = item.status === 'QUOTE_SENT' && quoteOptions.length > 1;
+          const itemizedParts = quoteReleased && !hasMultiOptions && Array.isArray(item.quoteParts)
+            ? item.quoteParts
+            : [];
+          const laborNum = Number(item.laborCost) || 0;
+          const discountNum = Number(item.discount) || 0;
+          const quotePartsHtml = itemizedParts.length > 0
+            ? '<div class="quote-parts-box">' +
+                '<div class="overline" style="margin:0">PEÇAS E SERVIÇO</div>' +
+                '<div class="quote-parts-list">' +
+                  itemizedParts.map(function (p) {
+                    const qty = Number(p.quantity) || 1;
+                    const meta = qty > 1 ? '<span class="quote-part-meta">(' + qty + '× ' + escapeHtml(formatMoney(p.unitPrice)) + ')</span>' : '';
+                    return '<div class="quote-part-row">' +
+                      '<span class="quote-part-name">' + escapeHtml(p.name) + meta + '</span>' +
+                      '<span class="quote-part-price">' + escapeHtml(formatMoney(p.lineTotal)) + '</span>' +
+                    '</div>';
+                  }).join('') +
+                  (laborNum > 0
+                    ? '<div class="quote-parts-subrow"><span>Mão de obra</span><span class="quote-part-price">' + escapeHtml(formatMoney(laborNum)) + '</span></div>'
+                    : '') +
+                  (discountNum > 0
+                    ? '<div class="quote-parts-subrow discount"><span>Desconto</span><span class="quote-part-price">- ' + escapeHtml(formatMoney(discountNum)) + '</span></div>'
+                    : '') +
+                '</div>' +
+              '</div>'
+            : '';
           let selectedOpt = null;
           if (hasMultiOptions) {
             const savedOptId = selectedQuoteOptions[safeIndex];
@@ -1175,6 +1254,7 @@
               '</div>' +
               checklistHtml +
               diagHtml +
+              quotePartsHtml +
               decisionHtml +
               photosHtml +
               careTipsHtml +
