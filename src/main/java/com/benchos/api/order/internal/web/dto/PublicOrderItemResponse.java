@@ -26,7 +26,10 @@ public record PublicOrderItemResponse(
         String reportedIssue,
         ItemStatus status,
         String technicalDiagnosis,
+        BigDecimal laborCost,
+        BigDecimal discount,
         BigDecimal totalPrice,
+        List<PublicQuotePartResponse> quoteParts,
         LocalDate estimatedCompletionDate,
         int warrantyDays,
         Instant approvedAt,
@@ -72,7 +75,12 @@ public record PublicOrderItemResponse(
                 item.getReportedIssue(),
                 item.getStatus(),
                 quoteReleasedToCustomer ? item.getTechnicalDiagnosis() : null,
+                quoteReleasedToCustomer ? item.getLaborCost() : BigDecimal.ZERO.setScale(2),
+                quoteReleasedToCustomer ? item.getDiscount() : BigDecimal.ZERO.setScale(2),
                 quoteReleasedToCustomer ? item.getTotalPrice() : BigDecimal.ZERO.setScale(2),
+                quoteReleasedToCustomer
+                        ? item.getQuoteParts().stream().map(PublicQuotePartResponse::from).toList()
+                        : List.of(),
                 item.getEstimatedCompletionDate(),
                 item.getWarrantyDays(),
                 item.getApprovedAt(),

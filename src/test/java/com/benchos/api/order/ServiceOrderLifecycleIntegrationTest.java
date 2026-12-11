@@ -316,8 +316,9 @@ class ServiceOrderLifecycleIntegrationTest {
                 .doesNotContain("Maria Silva")
                 .doesNotContain("11988881234")
                 .doesNotContain("Internal counter note")
-                .doesNotContain("laborCost")
                 .doesNotContain("partsCost")
+                .doesNotContain("estimatedNetProfit")
+                .doesNotContain("unitCost")
                 .doesNotContain("tenantId");
 
         // Unknown public token returns 404

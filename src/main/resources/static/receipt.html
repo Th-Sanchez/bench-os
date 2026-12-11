@@ -288,6 +288,49 @@
       font-size: 12px;
       white-space: pre-wrap;
     }
+    .item-parts-box {
+      margin-top: 8px;
+      padding: 8px 11px;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      background: #F8FAFC;
+    }
+    .item-parts-title {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #64748B;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .item-parts-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 11.5px;
+      color: #1E293B;
+      padding: 2px 0;
+    }
+    .item-parts-name {
+      font-weight: 500;
+    }
+    .item-parts-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .item-parts-subrow {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 11.5px;
+      color: #475569;
+      border-top: 1px dashed #CBD5E1;
+      margin-top: 4px;
+      padding-top: 4px;
+    }
     .pending-note {
       background: #FFFBEB;
       border-top: 1px solid #FDE68A;
@@ -854,6 +897,29 @@
             ? 'Aparelho devolvido sem execução de reparo.'
             : 'Serviço técnico concluído conforme orçamento aprovado.';
 
+          const itemizedParts = Array.isArray(item.quoteParts) ? item.quoteParts : [];
+          const laborNum = Number(item.laborCost) || 0;
+          const discountNum = Number(item.discount) || 0;
+          const itemPartsHtml = itemizedParts.length > 0
+            ? '<div class="item-parts-box">' +
+                '<div class="item-parts-title">Peças e Serviço</div>' +
+                itemizedParts.map(function (p) {
+                  const qty = Number(p.quantity) || 1;
+                  const label = (qty > 1 ? qty + '× ' : '') + p.name;
+                  return '<div class="item-parts-row">' +
+                    '<span class="item-parts-name">' + escapeHtml(label) + '</span>' +
+                    '<span class="item-parts-price">' + escapeHtml(formatMoney(p.lineTotal)) + '</span>' +
+                  '</div>';
+                }).join('') +
+                (laborNum > 0
+                  ? '<div class="item-parts-subrow"><span>Mão de obra</span><span class="item-parts-price">' + escapeHtml(formatMoney(laborNum)) + '</span></div>'
+                  : '') +
+                (discountNum > 0
+                  ? '<div class="item-parts-subrow" style="color:#059669"><span>Desconto</span><span class="item-parts-price">- ' + escapeHtml(formatMoney(discountNum)) + '</span></div>'
+                  : '') +
+              '</div>'
+            : '';
+
           return (
             '<div class="item-block">' +
               '<div class="item-head">' +
@@ -877,6 +943,7 @@
                   '<div class="report-text">' + escapeHtml(item.technicalDiagnosis || diagFallback) + '</div>' +
                 '</div>' +
               '</div>' +
+              itemPartsHtml +
             '</div>'
           );
         }).join('');

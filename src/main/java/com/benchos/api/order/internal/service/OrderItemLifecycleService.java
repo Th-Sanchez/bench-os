@@ -14,6 +14,7 @@ import com.benchos.api.order.PaymentPart;
 import com.benchos.api.order.WhatsappMessageStage;
 import com.benchos.api.order.internal.config.PublicTrackingProperties;
 import com.benchos.api.order.internal.entity.QuoteOption;
+import com.benchos.api.order.internal.entity.QuotePartEntry;
 import com.benchos.api.order.internal.entity.ServiceOrder;
 import com.benchos.api.order.internal.entity.ServiceOrderItem;
 import com.benchos.api.order.internal.repository.QuoteOptionRepository;
@@ -154,6 +155,17 @@ public class OrderItemLifecycleService {
             }
             quoteOptionRepository.saveAllAndFlush(created);
         } else {
+            List<QuotePartEntry> quoteParts = request.quoteParts() == null
+                    ? null
+                    : request.quoteParts().stream()
+                            .map(p -> new QuotePartEntry(
+                                    p.partCatalogId(),
+                                    p.name(),
+                                    p.quantity() != null ? p.quantity() : 1,
+                                    p.unitPrice(),
+                                    p.unitCost() != null ? p.unitCost() : BigDecimal.ZERO
+                            ))
+                            .toList();
             item.updateQuote(
                     request.technicalDiagnosis(),
                     request.laborCost(),
@@ -161,6 +173,7 @@ public class OrderItemLifecycleService {
                     request.partsCostActual(),
                     request.discount(),
                     request.warrantyDays(),
+                    quoteParts,
                     now
             );
             serviceOrderItemRepository.saveAndFlush(item);

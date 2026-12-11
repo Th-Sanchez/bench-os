@@ -237,6 +237,117 @@ class PartCatalogAndProfitabilityIntegrationTest {
                 .andExpect(jsonPath("$.totalRevenue").value(0));
     }
 
+    @Test
+    void persistsItemizedQuotePartsComputesTotalsAndSanitizesPublicView() throws Exception {
+        String shopToken = registerShop("Oficina Peças", "11222333000181", "11999990011", "Dono Peças", "pecas@parts.com");
+        UUID customerId = createCustomer(shopToken, "Carlos Silva", "11977776666");
+        JsonNode order = createOrder(shopToken, customerId);
+        UUID orderId = UUID.fromString(order.get("id").asString());
+        UUID itemId = UUID.fromString(order.get("items").get(0).get("id").asString());
+        String publicToken = order.get("publicToken").asString();
+
+        transition(shopToken, orderId, itemId, "DIAGNOSING");
+
+        UUID magnetronCatalogId = UUID.randomUUID();
+
+        // Save itemized parts; partsCost and partsCostActual should be computed from itemized lines
+        mockMvc.perform(patch("/api/v1/orders/{orderId}/items/{itemId}/quote", orderId, itemId)
+                        .header("Authorization", "Bearer " + shopToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "technicalDiagnosis", "Substituição de magnetron e microchaves",
+                                "laborCost", new BigDecimal("100.00"),
+                                "partsCost", new BigDecimal("0.00"),
+                                "partsCostActual", new BigDecimal("0.00"),
+                                "discount", new BigDecimal("20.00"),
+                                "warrantyDays", 90,
+                                "quoteParts", List.of(
+                                        Map.of(
+                                                "partCatalogId", magnetronCatalogId,
+                                                "name", "Magnetron",
+                                                "quantity", 1,
+                                                "unitPrice", new BigDecimal("120.00"),
+                                                "unitCost", new BigDecimal("55.00")
+                                        ),
+                                        Map.of(
+                                                "name", "Microchave",
+                                                "quantity", 2,
+                                                "unitPrice", new BigDecimal("25.00"),
+                                                "unitCost", new BigDecimal("8.00")
+                                        )
+                                )
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.partsCost").value(170.00))
+                .andExpect(jsonPath("$.partsCostActual").value(71.00))
+                .andExpect(jsonPath("$.totalPrice").value(250.00))
+                .andExpect(jsonPath("$.estimatedNetProfit").value(179.00))
+                .andExpect(jsonPath("$.quoteParts.length()").value(2))
+                .andExpect(jsonPath("$.quoteParts[0].partCatalogId").value(magnetronCatalogId.toString()))
+                .andExpect(jsonPath("$.quoteParts[0].name").value("Magnetron"))
+                .andExpect(jsonPath("$.quoteParts[0].lineTotal").value(120.00))
+                .andExpect(jsonPath("$.quoteParts[1].name").value("Microchave"))
+                .andExpect(jsonPath("$.quoteParts[1].quantity").value(2))
+                .andExpect(jsonPath("$.quoteParts[1].lineTotal").value(50.00))
+                .andExpect(jsonPath("$.quoteParts[1].lineCost").value(16.00));
+
+        // Reload full order verifies persistence
+        mockMvc.perform(get("/api/v1/orders/{orderId}", orderId)
+                        .header("Authorization", "Bearer " + shopToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].quoteParts.length()").value(2))
+                .andExpect(jsonPath("$.items[0].quoteParts[0].name").value("Magnetron"))
+                .andExpect(jsonPath("$.items[0].quoteParts[1].name").value("Microchave"));
+
+        // While DIAGNOSING, public endpoint must keep quoteParts empty and prices 0
+        mockMvc.perform(get("/api/v1/public/orders/{token}", publicToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].laborCost").value(0))
+                .andExpect(jsonPath("$.items[0].discount").value(0))
+                .andExpect(jsonPath("$.items[0].totalPrice").value(0))
+                .andExpect(jsonPath("$.items[0].quoteParts.length()").value(0));
+
+        // Release quote (QUOTE_SENT): public endpoint returns laborCost, discount, and itemized parts WITHOUT internal unitCost/lineCost/partCatalogId or partsCostActual
+        transition(shopToken, orderId, itemId, "QUOTE_SENT");
+        mockMvc.perform(get("/api/v1/public/orders/{token}", publicToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].laborCost").value(100.00))
+                .andExpect(jsonPath("$.items[0].discount").value(20.00))
+                .andExpect(jsonPath("$.items[0].partsCost").doesNotExist())
+                .andExpect(jsonPath("$.items[0].partsCostActual").doesNotExist())
+                .andExpect(jsonPath("$.items[0].totalPrice").value(250.00))
+                .andExpect(jsonPath("$.items[0].quoteParts.length()").value(2))
+                .andExpect(jsonPath("$.items[0].quoteParts[0].name").value("Magnetron"))
+                .andExpect(jsonPath("$.items[0].quoteParts[0].unitPrice").value(120.00))
+                .andExpect(jsonPath("$.items[0].quoteParts[0].lineTotal").value(120.00))
+                .andExpect(jsonPath("$.items[0].quoteParts[0].unitCost").doesNotExist())
+                .andExpect(jsonPath("$.items[0].quoteParts[0].lineCost").doesNotExist())
+                .andExpect(jsonPath("$.items[0].quoteParts[0].partCatalogId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].quoteParts[1].name").value("Microchave"))
+                .andExpect(jsonPath("$.items[0].quoteParts[1].quantity").value(2))
+                .andExpect(jsonPath("$.items[0].quoteParts[1].unitPrice").value(25.00))
+                .andExpect(jsonPath("$.items[0].quoteParts[1].lineTotal").value(50.00));
+
+        // Clearing quoteParts with empty list reverts cleanly to manual lump-sum mode
+        mockMvc.perform(patch("/api/v1/orders/{orderId}/items/{itemId}/quote", orderId, itemId)
+                        .header("Authorization", "Bearer " + shopToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "technicalDiagnosis", "Reparo direto",
+                                "laborCost", new BigDecimal("100.00"),
+                                "partsCost", new BigDecimal("80.00"),
+                                "partsCostActual", new BigDecimal("30.00"),
+                                "discount", new BigDecimal("0.00"),
+                                "warrantyDays", 90,
+                                "quoteParts", List.of()
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.partsCost").value(80.00))
+                .andExpect(jsonPath("$.partsCostActual").value(30.00))
+                .andExpect(jsonPath("$.totalPrice").value(180.00))
+                .andExpect(jsonPath("$.quoteParts.length()").value(0));
+    }
+
     private String registerShop(String shopName, String doc, String phone, String ownerName, String email) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)

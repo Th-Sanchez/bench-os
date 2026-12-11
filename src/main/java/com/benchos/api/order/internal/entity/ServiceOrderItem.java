@@ -86,6 +86,9 @@ public class ServiceOrderItem extends TenantAwareEntity {
     @Column(name = "parts_cost_actual", nullable = false, precision = 10, scale = 2)
     private BigDecimal partsCostActual;
 
+    @Column(name = "quote_parts", columnDefinition = "TEXT")
+    private String quoteParts;
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal discount;
 
@@ -315,6 +318,19 @@ public class ServiceOrderItem extends TenantAwareEntity {
             Integer warrantyDays,
             Instant now
     ) {
+        updateQuote(technicalDiagnosis, laborCost, partsCost, partsCostActual, discount, warrantyDays, null, now);
+    }
+
+    public void updateQuote(
+            String technicalDiagnosis,
+            BigDecimal laborCost,
+            BigDecimal partsCost,
+            BigDecimal partsCostActual,
+            BigDecimal discount,
+            Integer warrantyDays,
+            List<QuotePartEntry> quoteParts,
+            Instant now
+    ) {
         if (this.status.isQuoteLockedAfterApproval()) {
             throw new BusinessRuleException(
                     "Quote is locked after approval. Reopen the item to QUOTE_SENT before modifying prices"
@@ -327,10 +343,27 @@ public class ServiceOrderItem extends TenantAwareEntity {
         }
 
         BigDecimal scaledLabor = scaleMoney(laborCost, "Labor cost");
-        BigDecimal scaledParts = scaleMoney(partsCost, "Parts cost");
-        BigDecimal scaledPartsActual = partsCostActual != null
-                ? scaleMoney(partsCostActual, "Actual parts cost")
-                : (this.partsCostActual != null ? this.partsCostActual : ZERO_AMOUNT);
+        List<QuotePartEntry> normalizedParts = QuotePartsCodec.normalizeAndValidate(quoteParts);
+        BigDecimal scaledParts;
+        BigDecimal scaledPartsActual;
+        String encodedQuoteParts;
+        if (!normalizedParts.isEmpty()) {
+            scaledParts = normalizedParts.stream()
+                    .map(QuotePartEntry::lineTotal)
+                    .reduce(ZERO_AMOUNT, BigDecimal::add)
+                    .setScale(2, RoundingMode.HALF_UP);
+            scaledPartsActual = normalizedParts.stream()
+                    .map(QuotePartEntry::lineCost)
+                    .reduce(ZERO_AMOUNT, BigDecimal::add)
+                    .setScale(2, RoundingMode.HALF_UP);
+            encodedQuoteParts = QuotePartsCodec.encode(normalizedParts);
+        } else {
+            scaledParts = scaleMoney(partsCost, "Parts cost");
+            scaledPartsActual = partsCostActual != null
+                    ? scaleMoney(partsCostActual, "Actual parts cost")
+                    : (this.partsCostActual != null ? this.partsCostActual : ZERO_AMOUNT);
+            encodedQuoteParts = null;
+        }
         BigDecimal scaledDiscount = scaleMoney(discount, "Discount");
         BigDecimal computedTotal = scaledLabor.add(scaledParts).subtract(scaledDiscount).setScale(2, RoundingMode.HALF_UP);
 
@@ -345,6 +378,7 @@ public class ServiceOrderItem extends TenantAwareEntity {
         this.laborCost = scaledLabor;
         this.partsCost = scaledParts;
         this.partsCostActual = scaledPartsActual;
+        this.quoteParts = encodedQuoteParts;
         this.discount = scaledDiscount;
         this.totalPrice = computedTotal;
         if (warrantyDays != null) {
@@ -362,6 +396,7 @@ public class ServiceOrderItem extends TenantAwareEntity {
         this.laborCost = option.getLaborCost();
         this.partsCost = option.getPartsCost();
         this.partsCostActual = option.getPartsCostActual();
+        this.quoteParts = null;
         this.discount = option.getDiscount();
         this.totalPrice = option.getTotalPrice();
         this.warrantyDays = option.getWarrantyDays();
@@ -709,6 +744,10 @@ public class ServiceOrderItem extends TenantAwareEntity {
 
     public BigDecimal getPartsCost() {
         return partsCost;
+    }
+
+    public List<QuotePartEntry> getQuoteParts() {
+        return QuotePartsCodec.decode(quoteParts);
     }
 
     public BigDecimal getDiscount() {
